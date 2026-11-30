@@ -47,8 +47,8 @@ def test_bare_movement_context() -> None:
     assert context.pid_to_qid == {pid: qid for qid, pid in context.qid_to_pid.items()}
     assert context.factories == {}
     assert context.blocks == {}
-    assert context.distil_t is False
-    assert context.cult_t is False
+    assert not context.distil_t
+    assert context.cult_t
     assert context.dynamic is False
     assert context.transversal_cnot is True
     assert context.num_ccz_factories is 0
@@ -100,8 +100,8 @@ def test_movement_context_with_factories(t_cults: int, t_dists: int, ccz_dists: 
     assert sum(role == 4 for role in context.roles.values()) == t_cults + 31 * t_dists
     assert sum(role == 5 for role in context.roles.values()) == 23 * ccz_dists
 
-    assert context.cult_t is bool(t_cults)
     assert context.distil_t is bool(t_dists)
+    assert context.cult_t is not bool(t_dists)
     assert context.num_t_factories == t_cults + t_dists
     assert context.num_ccz_factories == ccz_dists
 

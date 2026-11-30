@@ -623,41 +623,6 @@ def add_moves(
     return cirq.map_operations_and_unroll(circuit, map_func, raise_if_add_qubits=False)
 
 
-def allocate_qubits_simple(
-    circuit: cirq.Circuit,
-    layout: lyt.Layout,
-    distil_t: bool,
-    num_t_factories: int,
-    num_ccz_factories: int,
-) -> tuple[dict[cirq.Qid, int], dict[int, int]]:
-    num_logical_qubits = cirq.num_qubits(circuit)
-    patches_per_t_factory = 31 if distil_t else 1
-    num_required_patches = (
-        num_logical_qubits + patches_per_t_factory * num_t_factories + 23 * num_ccz_factories
-    )
-    num_code_patches = sum(
-        isinstance(p.element, cpa.RotatedSurfaceCodePatch) for p in layout.placements.values()
-    )
-    if num_required_patches > num_code_patches:
-        raise ValueError("Layout does not have enough patches")
-
-    # Map qids in original circuit to patch ids in Layout
-    qid_to_pid = {qid: idx for idx, qid in enumerate(circuit.all_qubits())}
-    # Assign roles to patches
-    roles = dict.fromkeys(qid_to_pid.values(), 1)
-    t_qids = cirq.NamedQubit.range(num_t_factories * patches_per_t_factory, prefix="t")
-    for idx, qid in enumerate(t_qids):
-        pid = num_logical_qubits + idx
-        qid_to_pid[qid] = pid
-        roles[pid] = 4
-    ccz_qids = cirq.NamedQubit.range(23 * num_ccz_factories, prefix="ccz")
-    for idx, qid in enumerate(ccz_qids):
-        pid = num_logical_qubits + num_t_factories * patches_per_t_factory + idx
-        qid_to_pid[qid] = pid
-        roles[pid] = 5
-    return qid_to_pid, roles
-
-
 def ft_compile(
     circuit: cirq.Circuit,
     arc: arch.SurfaceArchitecture,

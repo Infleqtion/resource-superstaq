@@ -72,6 +72,10 @@ class Placement:
             and other.row < self.row_end
         )
 
+    def contains(self, row: int, col: int) -> bool:
+        """Determine if coordinate is contained within the rectangle of the Placement"""
+        return (self.row <= row <= self.row_end) and (self.col <= col <= self.col_end)
+
 
 @dataclass
 class Zone:
@@ -159,6 +163,13 @@ class Layout:
             if isinstance(element, cpa.CodePatch) and element.patch_id == patch_id:
                 return element
         raise ValueError(f"Found no CodePatch with patch_id={patch_id} in Layout")
+
+    def at(self, row: int, col: int) -> Placement | None:
+        """Return the Placement at the specified coordinate if there is one, else return None"""
+        candidates = {p for p in self.placements.values() if p.contains(row, col)}
+        if not candidates:
+            return None
+        return candidates.pop()
 
 
 def generate_movement_layout(

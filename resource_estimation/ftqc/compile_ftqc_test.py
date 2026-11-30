@@ -33,34 +33,35 @@ def make_context(
     *,
     transversal_cnot: bool = False,
     distil_t: bool = False,
-    cult_t: bool = True,
     dynamic: bool = False,
     num_s_factories: int = 0,
     num_t_factories: int = 0,
     num_ccz_factories: int = 0,
-    factories: dict[tuple[int, ...], int] | None = None,
-    blocks: dict[tuple[int, ...], tuple[int, ...]] | None = None,
+    factories: dict[tuple[int, ...], int] = {},
+    blocks: dict[tuple[int, ...], tuple[int, ...]] = {},
     post_op_syndrome_extraction: bool = False,
     idling: bool = False,
 ) -> ctx.Context:
     pid_to_qid: dict[int, cirq.Qid] = {pid: cirq.NamedQubit(f"p{pid}") for pid in roles}
-
-    return ctx.Context(
-        roles=dict(roles),
-        pid_to_qid=pid_to_qid,
-        qid_to_pid={qid: pid for pid, qid in pid_to_qid.items()},
-        factories={} if factories is None else dict(factories),
-        blocks={} if blocks is None else dict(blocks),
-        num_s_factories=num_s_factories,
-        num_t_factories=num_t_factories,
-        num_ccz_factories=num_ccz_factories,
+    qid_to_pid: dict[cirq.Qid, int] = {qid: pid for pid, qid in pid_to_qid.items()}
+    static_configs = ctx.StaticConfigs(
         transversal_cnot=transversal_cnot,
         distil_t=distil_t,
-        cult_t=cult_t,
         dynamic=dynamic,
+        max_s_factories=num_s_factories,
+        max_t_factories=num_t_factories,
+        max_ccz_factories=num_ccz_factories,
         post_op_syndrome_extraction=post_op_syndrome_extraction,
         idling=idling,
     )
+    dynamic_configs = ctx.DynamicConfigs(
+        qid_to_pid=qid_to_pid,
+        pid_to_qid=pid_to_qid,
+        roles=roles,
+        factories=factories,
+        blocks=blocks,
+    )
+    return ctx.Context(static_configs, dynamic_configs)
 
 
 @pytest.mark.parametrize("verbose", (True, False))
@@ -257,59 +258,6 @@ def test_find_blocks_simple(
     else:
         result = comp._find_blocks_simple(context, resource_id, block_size)
         assert result == expected
-
-
-@pytest.mark.parametrize(
-    "distil_t, num_t_factories, num_ccz_factories",
-    [
-        (False, 2, 0),  # T cultivation
-        (True, 2, 0),  # T distillation
-        (False, 1, 1),  # T cultivation + CCZ
-        (True, 1, 1),  # T distillation + CCZ
-    ],
-)
-def test_allocate_qubits_simple(
-    distil_t: bool,
-    num_t_factories: int,
-    num_ccz_factories: int,
-) -> None:
-    qubits = cirq.LineQubit.range(2)
-    circuit = cirq.Circuit(cirq.I.on_each(*qubits))
-
-    layout = lyt.generate_movement_layout(
-        surface_code_program_qubits=2,
-        surface_code_distance=3,
-        t_cultivation_factories=0 if distil_t else num_t_factories,
-        t_distillation_factories=num_t_factories if distil_t else 0,
-        ccz_distillation_factories=num_ccz_factories,
-        interaction_zone=False,
-        measure_zone=False,
-    )
-
-    qid_to_pid, roles = comp.allocate_qubits_simple(
-        circuit, layout, distil_t, num_t_factories, num_ccz_factories
-    )
-
-    num_t_patches = num_t_factories * (31 if distil_t else 1)
-    ccz_start = 2 + num_t_patches
-
-    expected_roles = {
-        0: 1,
-        1: 1,
-        **dict.fromkeys(range(2, ccz_start), 4),
-        **dict.fromkeys(range(ccz_start, ccz_start + 23 * num_ccz_factories), 5),
-    }
-
-    assert roles == expected_roles
-    assert set(qid_to_pid[q] for q in qubits) == {0, 1}
-    assert set(qid_to_pid.values()) == set(expected_roles)
-
-    # Remove one patch to induce error
-    layout.remove(1)
-    with pytest.raises(ValueError, match="Layout does not have enough patches"):
-        _ = comp.allocate_qubits_simple(
-            circuit, layout, distil_t, num_t_factories, num_ccz_factories
-        )
 
 
 def test_nearest_factory() -> None:

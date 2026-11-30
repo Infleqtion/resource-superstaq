@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import itertools
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import cirq
 
@@ -20,27 +20,78 @@ import resource_estimation.ftqc.codepatch as cpa
 import resource_estimation.ftqc.layout as lyt
 
 
+@dataclass(frozen=True)
+class StaticConfigs:
+    """Compiler information that does not change over the course of the compilation"""
+    transversal_cnot: bool = False
+    distil_t: bool = False  # False implies cultivation
+    dynamic: bool = False  # Flag for whether to have probabilities on the gate operations
+    post_op_syndrome_extraction: bool = True  # Perform syndrome extraction after transversal operations
+    idling: bool = False
+    max_s_factories: int = 0
+    max_t_factories: int = 0
+    max_ccz_factories: int = 0
+
+@dataclass
+class DynamicConfigs:
+    """Compiler information that can be updated over the course of compilation"""
+    qid_to_pid: dict[cirq.Qid, int]  # These do get mutated when zones get added...currently
+    pid_to_qid: dict[int, cirq.Qid] = field(default_factory=dict)
+    roles: dict[int, int] = field(default_factory=dict)  # {1: program, 2: ancilla, 3: S, 4: T, 5: CCZ}
+    factories: dict[tuple[int, ...], int] = field(default_factory=dict)  # {factory: resource type}
+    blocks: dict[tuple[int, ...], tuple[int, ...]] = field(default_factory=dict)  # {factory: block}
+    # def __post_init__(self):
+    #     if self.qid_to_pid and not self.pid_to_qid:
+    #         self.pid_to_qid = {pid: qid for qid, pid in self.qid_to_pid.items()}
+
 @dataclass
 class Context:
-    """Initial concept data structure designed to help take responsibilities away from Layout and into the compiler"""
-
-    roles: dict[int, int]  # Patch id to integer role. {2: ancilla, 3: S, 4: T, 5: CCZ}
-    qid_to_pid: dict[cirq.Qid, int]  # qid to patch id
-    pid_to_qid: dict[int, cirq.Qid]  # patch id to qid
-    factories: dict[
-        tuple[int, ...], int
-    ]  # The current mapping of patch ids to factory types that are available
-    blocks: dict[tuple[int, ...], tuple[int, ...]]
-    transversal_cnot: bool  # Can we avoid doing lattice surgery
-    distil_t: bool  # Could be toggled
-    cult_t: bool  # Probably conflicts with the above
-    dynamic: bool  # I plan to remove this...
-    num_s_factories: int = 0
-    num_t_factories: int = 0
-    num_ccz_factories: int = 0
-    post_op_syndrome_extraction: bool = True
-    idling: bool = False
-
+    """Information needed by the compiler to do its job, separated by static and dynamic components."""
+    static_configs: StaticConfigs
+    dynamic_configs: DynamicConfigs
+    
+    @property
+    def roles(self) -> dict[int, int]:
+        return self.dynamic_configs.roles
+    @property
+    def qid_to_pid(self) -> dict[cirq.Qid, int]:
+        return self.dynamic_configs.qid_to_pid
+    @property
+    def pid_to_qid(self) -> dict[int, cirq.Qid]:
+        return self.dynamic_configs.pid_to_qid
+    @property
+    def factories(self) -> dict[tuple[int, ...], int]:
+        return self.dynamic_configs.factories
+    @property
+    def blocks(self) -> dict[tuple[int, ...], tuple[int, ...]]:
+        return self.dynamic_configs.blocks
+    @property
+    def transversal_cnot(self) -> bool:
+        return self.static_configs.transversal_cnot
+    @property
+    def distil_t(self) -> bool:
+        return self.static_configs.distil_t
+    @property
+    def cult_t(self) -> bool:
+        return not self.static_configs.distil_t
+    @property
+    def dynamic(self) -> bool:
+        return self.static_configs.dynamic
+    @property
+    def num_s_factories(self) -> int:
+        return self.static_configs.max_s_factories
+    @property
+    def num_t_factories(self) -> int:
+        return self.static_configs.max_t_factories
+    @property
+    def num_ccz_factories(self) -> int:
+        return self.static_configs.max_ccz_factories
+    @property
+    def post_op_syndrome_extraction(self) -> bool:
+        return self.static_configs.post_op_syndrome_extraction
+    @property
+    def idling(self) -> bool:
+        return self.static_configs.idling
 
 def build_movement_context(
     circuit: cirq.Circuit,
@@ -110,19 +161,22 @@ def build_movement_context(
         roles[counter] = 5
         counter += 1
     pid_to_qid = {pid: qid for qid, pid in qid_to_pid.items()}
-    return Context(
-        roles=roles,
+    static_configs = StaticConfigs(
+        # qid_to_pid=qid_to_pid,
+        # pid_to_qid=pid_to_qid,
+        transversal_cnot=True,
+        distil_t=t_distillation_factories>0,
+        max_t_factories=t_distillation_factories or t_cultivation_factories,
+        max_ccz_factories=ccz_distillation_factories,
+        dynamic=dynamic,
+        **kwargs,
+    )
+    dynamic_configs = DynamicConfigs(
         qid_to_pid=qid_to_pid,
         pid_to_qid=pid_to_qid,
-        factories={},
-        blocks={},
-        distil_t=t_distillation_factories > 0,
-        cult_t=t_cultivation_factories > 0,
-        dynamic=dynamic,
-        transversal_cnot=True,
-        num_ccz_factories=ccz_distillation_factories,
-        num_t_factories=t_cultivation_factories or t_distillation_factories,
+        roles=roles
     )
+    return Context(static_configs=static_configs, dynamic_configs=dynamic_configs)
 
 
 def build_column_context(
@@ -168,20 +222,8 @@ def build_column_context(
     roles = {}
     role_cycle = itertools.cycle(
         [
-            3,
-            2,
-            1,
-            2,
-            1,
-            2,
-            3,  # SAQAQAS
-            4,
-            2,
-            2,
-            2,
-            2,
-            2,
-            4,  # TAAAAAT
+            3, 2, 1, 2, 1, 2, 3,  # SAQAQAS
+            4, 2, 2, 2, 2, 2, 4,  # TAAAAAT
         ]
     )
     qid_iter = iter(circuit.all_qubits())
@@ -202,17 +244,17 @@ def build_column_context(
                 qid = cirq.NamedQubit(f"{logical_row}-{logical_col}-{role_index}")
             qid_to_pid[qid] = pid
     pid_to_qid = {pid: qid for qid, pid in qid_to_pid.items()}
-    return Context(
-        roles=roles,
+    static_configs = StaticConfigs(
+        transversal_cnot=False,
+        distil_t=False,
+        max_t_factories=2*expected_rows,
+        max_s_factories=2*expected_rows,
+        dynamic=dynamic,
+        **kwargs,
+    )
+    dynamic_configs = DynamicConfigs(
         qid_to_pid=qid_to_pid,
         pid_to_qid=pid_to_qid,
-        factories={},
-        blocks={},
-        distil_t=False,
-        cult_t=True,
-        dynamic=dynamic,
-        transversal_cnot=False,
-        num_ccz_factories=0,
-        num_t_factories=2 * expected_rows,
-        num_s_factories=2 * expected_rows,
+        roles=roles,
     )
+    return Context(static_configs=static_configs, dynamic_configs=dynamic_configs)
