@@ -209,6 +209,7 @@ def test_layout_get_patch() -> None:
     with pytest.raises(ValueError, match="Found no CodePatch"):
         layout.get_patch(1)
 
+
 def test_layout_at() -> None:
     layout = lyt.Layout(25, 25)
     d3_patch = layout.add(cpa.RotatedSurfaceCodePatch(0, 3), 0, 0)
@@ -219,7 +220,6 @@ def test_layout_at() -> None:
     assert layout.at(2, 6) == layout.placements[d5_patch]
     assert layout.at(5, 9) == layout.placements[d5_patch]
     assert layout.at(20, 20) is None
-
 
 
 @pytest.mark.parametrize(

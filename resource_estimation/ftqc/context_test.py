@@ -49,13 +49,13 @@ def test_bare_movement_context() -> None:
     assert context.blocks == {}
     assert not context.distil_t
     assert context.cult_t
-    assert context.dynamic is False
-    assert context.transversal_cnot is True
-    assert context.num_ccz_factories is 0
-    assert context.num_t_factories is 0
-    assert context.num_s_factories == 0
-    assert context.post_op_syndrome_extraction is True
-    assert context.idling is False
+    assert not context.dynamic
+    assert context.transversal_cnot
+    assert context.num_ccz_factories == 0
+    assert context.num_t_factories == 0
+    assert not context.num_s_factories
+    assert context.post_op_syndrome_extraction
+    assert not context.idling
 
     # Test that removing a patch raises an error
     layout.remove(1)
@@ -100,8 +100,8 @@ def test_movement_context_with_factories(t_cults: int, t_dists: int, ccz_dists: 
     assert sum(role == 4 for role in context.roles.values()) == t_cults + 31 * t_dists
     assert sum(role == 5 for role in context.roles.values()) == 23 * ccz_dists
 
-    assert context.distil_t is bool(t_dists)
-    assert context.cult_t is not bool(t_dists)
+    assert context.distil_t == bool(t_dists)
+    assert context.cult_t != bool(t_dists)
     assert context.num_t_factories == t_cults + t_dists
     assert context.num_ccz_factories == ccz_dists
 
@@ -157,10 +157,10 @@ def test_column_context() -> None:
     assert context.num_t_factories == 8
     assert context.num_ccz_factories == 0
 
-    assert context.distil_t is False
-    assert context.cult_t is True
-    assert context.dynamic is False
-    assert context.transversal_cnot is False
+    assert not context.distil_t
+    assert context.cult_t
+    assert not context.dynamic
+    assert not context.transversal_cnot
 
     # Test that removing a patch raises an error
     layout.remove(1)

@@ -13,12 +13,11 @@
 # limitations under the License.
 from __future__ import annotations
 
-from dataclasses import replace
+import copy
 from math import pi
 from typing import TYPE_CHECKING, Literal
 
 import cirq
-import copy
 
 import resource_estimation.ftqc.compile_ftqc as comp  # Might be circular?
 import resource_estimation.ftqc.context as ctx
@@ -26,7 +25,6 @@ import resource_estimation.ftqc.layout as lyt
 from resource_estimation.ftqc.compile_ftqc import add_moves
 from resource_estimation.ftqc.estimate import ResourceEstimator
 from resource_estimation.ftqc.lattice_surgery_primitives import Cultivate
-
 from resource_estimation.typing import CostDict
 
 if TYPE_CHECKING:
@@ -228,7 +226,7 @@ def precompute_distil_cost(
     num_outputs = len(independent_circuit_factory)
     block_size = cirq.num_qubits(independent_circuit) - num_outputs
     factories = comp._find_factories_simple(context, resource_id, num_outputs)
-    
+
     temp_context = copy.deepcopy(context)
     temp_context.dynamic_configs.factories = dict.fromkeys(factories, resource_id)
 

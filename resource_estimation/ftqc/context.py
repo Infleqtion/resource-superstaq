@@ -23,75 +23,98 @@ import resource_estimation.ftqc.layout as lyt
 @dataclass(frozen=True)
 class StaticConfigs:
     """Compiler information that does not change over the course of the compilation"""
+
     transversal_cnot: bool = False
     distil_t: bool = False  # False implies cultivation
     dynamic: bool = False  # Flag for whether to have probabilities on the gate operations
-    post_op_syndrome_extraction: bool = True  # Perform syndrome extraction after transversal operations
+    post_op_syndrome_extraction: bool = (
+        True  # Perform syndrome extraction after transversal operations
+    )
     idling: bool = False
     max_s_factories: int = 0
     max_t_factories: int = 0
     max_ccz_factories: int = 0
 
+
 @dataclass
 class DynamicConfigs:
     """Compiler information that can be updated over the course of compilation"""
+
     qid_to_pid: dict[cirq.Qid, int]  # These do get mutated when zones get added...currently
     pid_to_qid: dict[int, cirq.Qid] = field(default_factory=dict)
-    roles: dict[int, int] = field(default_factory=dict)  # {1: program, 2: ancilla, 3: S, 4: T, 5: CCZ}
+    roles: dict[int, int] = field(
+        default_factory=dict
+    )  # {1: program, 2: ancilla, 3: S, 4: T, 5: CCZ}
     factories: dict[tuple[int, ...], int] = field(default_factory=dict)  # {factory: resource type}
     blocks: dict[tuple[int, ...], tuple[int, ...]] = field(default_factory=dict)  # {factory: block}
     # def __post_init__(self):
     #     if self.qid_to_pid and not self.pid_to_qid:
     #         self.pid_to_qid = {pid: qid for qid, pid in self.qid_to_pid.items()}
 
+
 @dataclass
 class Context:
     """Information needed by the compiler to do its job, separated by static and dynamic components."""
+
     static_configs: StaticConfigs
     dynamic_configs: DynamicConfigs
-    
+
     @property
     def roles(self) -> dict[int, int]:
         return self.dynamic_configs.roles
+
     @property
     def qid_to_pid(self) -> dict[cirq.Qid, int]:
         return self.dynamic_configs.qid_to_pid
+
     @property
     def pid_to_qid(self) -> dict[int, cirq.Qid]:
         return self.dynamic_configs.pid_to_qid
+
     @property
     def factories(self) -> dict[tuple[int, ...], int]:
         return self.dynamic_configs.factories
+
     @property
     def blocks(self) -> dict[tuple[int, ...], tuple[int, ...]]:
         return self.dynamic_configs.blocks
+
     @property
     def transversal_cnot(self) -> bool:
         return self.static_configs.transversal_cnot
+
     @property
     def distil_t(self) -> bool:
         return self.static_configs.distil_t
+
     @property
     def cult_t(self) -> bool:
         return not self.static_configs.distil_t
+
     @property
     def dynamic(self) -> bool:
         return self.static_configs.dynamic
+
     @property
     def num_s_factories(self) -> int:
         return self.static_configs.max_s_factories
+
     @property
     def num_t_factories(self) -> int:
         return self.static_configs.max_t_factories
+
     @property
     def num_ccz_factories(self) -> int:
         return self.static_configs.max_ccz_factories
+
     @property
     def post_op_syndrome_extraction(self) -> bool:
         return self.static_configs.post_op_syndrome_extraction
+
     @property
     def idling(self) -> bool:
         return self.static_configs.idling
+
 
 def build_movement_context(
     circuit: cirq.Circuit,
@@ -100,7 +123,10 @@ def build_movement_context(
     t_distillation_factories: int = 0,
     ccz_distillation_factories: int = 0,
     dynamic: bool = False,
-    **kwargs: object,
+    *,
+    post_op_syndrome_extraction: bool = True,
+    idling: bool = False,
+    max_s_factories: int = 0,
 ) -> Context:
     """
     A replacement for much of the logic that was in the various flavors of `MovementLayout` previously.
@@ -162,20 +188,16 @@ def build_movement_context(
         counter += 1
     pid_to_qid = {pid: qid for qid, pid in qid_to_pid.items()}
     static_configs = StaticConfigs(
-        # qid_to_pid=qid_to_pid,
-        # pid_to_qid=pid_to_qid,
         transversal_cnot=True,
-        distil_t=t_distillation_factories>0,
+        distil_t=t_distillation_factories > 0,
         max_t_factories=t_distillation_factories or t_cultivation_factories,
         max_ccz_factories=ccz_distillation_factories,
         dynamic=dynamic,
-        **kwargs,
+        post_op_syndrome_extraction=post_op_syndrome_extraction,
+        idling=idling,
+        max_s_factories=max_s_factories,
     )
-    dynamic_configs = DynamicConfigs(
-        qid_to_pid=qid_to_pid,
-        pid_to_qid=pid_to_qid,
-        roles=roles
-    )
+    dynamic_configs = DynamicConfigs(qid_to_pid=qid_to_pid, pid_to_qid=pid_to_qid, roles=roles)
     return Context(static_configs=static_configs, dynamic_configs=dynamic_configs)
 
 
@@ -184,7 +206,10 @@ def build_column_context(
     layout: lyt.Layout,
     surface_code_distance: int,
     dynamic: bool = False,
-    **kwargs: object,
+    *,
+    post_op_syndrome_extraction: bool = True,
+    idling: bool = False,
+    max_ccz_factories: int = 0,
 ) -> Context:
     """
     This function largely replaces the `ColumnLayout`.
@@ -222,8 +247,20 @@ def build_column_context(
     roles = {}
     role_cycle = itertools.cycle(
         [
-            3, 2, 1, 2, 1, 2, 3,  # SAQAQAS
-            4, 2, 2, 2, 2, 2, 4,  # TAAAAAT
+            3,
+            2,
+            1,
+            2,
+            1,
+            2,
+            3,  # SAQAQAS
+            4,
+            2,
+            2,
+            2,
+            2,
+            2,
+            4,  # TAAAAAT
         ]
     )
     qid_iter = iter(circuit.all_qubits())
@@ -247,10 +284,12 @@ def build_column_context(
     static_configs = StaticConfigs(
         transversal_cnot=False,
         distil_t=False,
-        max_t_factories=2*expected_rows,
-        max_s_factories=2*expected_rows,
+        max_t_factories=2 * expected_rows,
+        max_s_factories=2 * expected_rows,
         dynamic=dynamic,
-        **kwargs,
+        post_op_syndrome_extraction=post_op_syndrome_extraction,
+        idling=idling,
+        max_ccz_factories=max_ccz_factories,
     )
     dynamic_configs = DynamicConfigs(
         qid_to_pid=qid_to_pid,
