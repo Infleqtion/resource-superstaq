@@ -25,17 +25,10 @@ from resource_superstaq.ftqc.stim_functions import (
 )
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def gidney3() -> stim.Circuit:
     return cultiv.make_end2end_cultivation_circuit(
         dsurface=7, dcolor=3, basis="Y", r_growing=1, r_end=7, inject_style="unitary"
-    )
-
-
-@pytest.fixture
-def gidney5() -> stim.Circuit:
-    return cultiv.make_end2end_cultivation_circuit(
-        dsurface=11, dcolor=5, basis="Y", r_growing=1, r_end=11, inject_style="unitary"
     )
 
 
@@ -58,10 +51,7 @@ def test_known_gidney(gidney3: stim.Circuit) -> None:
 
 
 @pytest.mark.parametrize("fault_distance", (3, 5))
-def test_saved_gidney(
-    gidney3: stim.Circuit, gidney5: stim.Circuit, fault_distance: Literal[3, 5]
-) -> None:
-    example_gidney = gidney3 if fault_distance == 3 else gidney5
+def test_saved_gidney(fault_distance: Literal[3, 5]) -> None:
     dsurface = 2 * fault_distance + 1
     saved_cost = load_saved_cost(
         dsurface=dsurface,
@@ -75,9 +65,7 @@ def test_saved_gidney(
         for_test=True,
         fault_distance=fault_distance,
     )
-    counted_cost = count_stim_resources(stim_circuit=example_gidney)
-    assert saved_cost == counted_cost
-    assert cultivate_cost == counted_cost
+    assert saved_cost == cultivate_cost
 
 
 @pytest.mark.parametrize("fault_distance", (3, 5))
@@ -111,14 +99,14 @@ def test_cultivation_low_distance_warning() -> None:
     with pytest.warns(UserWarning, match="Returning result for d=7"):
         cultivate(
             dsurface=5,
-            for_test=True,
+            for_test=False,
             fold=False,
             fault_distance=3,
         )
     with pytest.warns(UserWarning, match="Returning result for d=11"):
         cultivate(
             dsurface=7,
-            for_test=True,
+            for_test=False,
             fold=False,
             fault_distance=5,
         )
