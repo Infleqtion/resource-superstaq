@@ -7,6 +7,7 @@ import pytest
 
 from resource_estimation.compile_gateset.ppm_compiler import CNOTMergeTag
 from resource_estimation.compile_gateset.ppm_compiler.ppm_ir import _extract_groups, _FreshNames, _resolve_ppms, _WireMap
+from resource_estimation.compile_gateset.ppm_compiler.ppm_scheduling import _plan_schedule
 
 
 @pytest.mark.parametrize("basis", [cirq.X, cirq.Z])
@@ -54,3 +55,31 @@ def test_repeated_visits_cannot_form_one_ppm() -> None:
 
     with pytest.raises(ValueError, match="repeated operands"):
         _resolve_ppms(groups, _WireMap(groups))
+
+
+@pytest.mark.parametrize("second_basis", [cirq.X, cirq.Z])
+def test_scheduler_compares_native_pauli_observables(
+    monkeypatch: pytest.MonkeyPatch, second_basis: cirq.Pauli
+) -> None:
+    head, middle, target = cirq.LineQubit.range(3)
+    circuit = cirq.Circuit(
+        cirq.CNOT(head, middle).with_tags(CNOTMergeTag(0, cirq.Z)),
+        cirq.CNOT(middle, target).with_tags(CNOTMergeTag(1, second_basis)),
+    )
+    operations = list(circuit.all_operations())
+    names = _FreshNames(circuit)
+    groups = _extract_groups(operations, names)
+    commutes = cirq.commutes
+    comparisons = []
+
+    def record(left: cirq.PauliString[cirq.Qid], right: cirq.PauliString[cirq.Qid]) -> bool:
+        assert isinstance(left, cirq.PauliString)
+        assert isinstance(right, cirq.PauliString)
+        comparisons.append((left, right))
+        return commutes(left, right)
+
+    monkeypatch.setattr(cirq, "commutes", record)
+    operations, groups, plan = _plan_schedule(operations, groups)
+    assert comparisons
+    assert all(commutes(left, right) == (second_basis is cirq.Z) for left, right in comparisons)
+    assert sum(cirq.is_measurement(op) for op in plan.operations.values()) == 2
