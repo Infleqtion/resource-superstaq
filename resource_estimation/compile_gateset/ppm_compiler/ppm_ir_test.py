@@ -5,7 +5,8 @@ import dataclasses
 import cirq
 import pytest
 
-from resource_estimation.compile_gateset.ppm_compiler import CNOTMergeTag
+from resource_estimation.compile_gateset.ppm_compiler import CNOTMergeTag, identify_cnot_merge_groups
+from resource_estimation.compile_gateset.ppm_compiler.ppm_conversion import _materialize_schedule
 from resource_estimation.compile_gateset.ppm_compiler.ppm_ir import _extract_groups, _FreshNames, _resolve_ppms, _WireMap
 from resource_estimation.compile_gateset.ppm_compiler.ppm_scheduling import _plan_schedule
 
@@ -55,6 +56,24 @@ def test_repeated_visits_cannot_form_one_ppm() -> None:
 
     with pytest.raises(ValueError, match="repeated operands"):
         _resolve_ppms(groups, _WireMap(groups))
+
+
+def test_selected_operations_do_not_mutate_source_groups() -> None:
+    head, a, b = cirq.LineQubit.range(3)
+    circuit = identify_cnot_merge_groups(cirq.Circuit(cirq.CNOT(head, a), cirq.CNOT(head, b)))
+    operations = list(circuit.all_operations())
+    names = _FreshNames(circuit)
+    groups = _extract_groups(operations, names)
+    source_groups = groups.copy()
+    operations, groups, plan = _plan_schedule(operations, groups)
+    before = _materialize_schedule(operations, groups, plan)
+    node = next(node for node in plan.nodes if node.kind == "ppm_measure")
+    selected = plan.operations[node]
+
+    assert selected.qubits[-1] == b
+    assert groups == source_groups
+    assert _materialize_schedule(operations, groups, plan) == before
+    assert any(op is selected for op in before.all_operations())
 
 
 @pytest.mark.parametrize("second_basis", [cirq.X, cirq.Z])

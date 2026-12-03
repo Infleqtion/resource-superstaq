@@ -7,6 +7,9 @@ from resource_estimation.compile_gateset.ppm_compiler.input_normalization import
     separate_qubit_lifetimes,
 )
 from resource_estimation.compile_gateset.ppm_compiler.metadata import PPMTag
+from resource_estimation.compile_gateset.ppm_compiler.ppm_conversion import (
+    convert_cnot_groups_to_ppms,
+)
 from resource_estimation.compile_gateset.ppm_compiler.ppm_ir import ScheduleNode
 from resource_estimation.compile_gateset.ppm_compiler.resource_state_injection import (
     ResourceStateTag,
@@ -19,6 +22,7 @@ __all__ = [
     "PPMTag",
     "ResourceStateTag",
     "ScheduleNode",
+    "convert_cnot_groups_to_ppms",
     "identify_cnot_merge_groups",
     "replace_resource_gates",
     "separate_qubit_lifetimes",
