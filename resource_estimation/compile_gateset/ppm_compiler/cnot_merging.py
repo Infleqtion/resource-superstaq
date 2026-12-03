@@ -19,6 +19,10 @@ class CNOTMergeTag:
     group_id: int
     basis: cirq.Pauli
 
+    def __post_init__(self) -> None:
+        if self.basis not in (cirq.X, cirq.Z):
+            raise ValueError("CNOT merge basis must be cirq.X or cirq.Z")
+
 
 @dataclasses.dataclass(eq=False)
 class OperationRecord:

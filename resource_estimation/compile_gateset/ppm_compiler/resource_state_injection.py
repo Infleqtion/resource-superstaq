@@ -34,6 +34,10 @@ class ResourceStateTag:
     classical_controls: tuple[cirq.Condition, ...] = ()
     basis: cirq.Pauli = cirq.Z
 
+    def __post_init__(self) -> None:
+        if self.basis not in (cirq.X, cirq.Z):
+            raise ValueError("Resource-state leg basis must be cirq.X or cirq.Z")
+
     @property
     def is_classically_controlled(self) -> bool:
         """Whether the resource state represents a classically controlled gate."""
