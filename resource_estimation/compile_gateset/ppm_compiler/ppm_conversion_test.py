@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from collections import defaultdict
+
 import cirq
 
-from resource_estimation.compile_gateset.ppm_compiler import CNOTMergeTag, ppm_ir
+from resource_estimation.compile_gateset.ppm_compiler import CNOTMergeTag, ppm_ir, ppm_scheduling
 
 
 def test_wire_map_matches_source_lifetimes_and_is_a_snapshot() -> None:
@@ -38,3 +40,15 @@ def test_fresh_names_skip_collisions() -> None:
 
     assert names.qubit("PPM_0_Z_head") == cirq.NamedQubit("PPM_0_Z_head_1")
     assert names.key("ppm_0") == "ppm_0_1"
+
+
+def test_duplicate_scheduler_edges_are_ignored() -> None:
+    left = ppm_ir.ScheduleNode("test", 0, 0)
+    right = ppm_ir.ScheduleNode("test", 1, 1)
+    edges: defaultdict[ppm_ir.ScheduleNode, set[ppm_ir.ScheduleNode]] = defaultdict(set)
+    indegree: defaultdict[ppm_ir.ScheduleNode, int] = defaultdict(int)
+
+    ppm_scheduling._add_edge(edges, indegree, left, right)
+    ppm_scheduling._add_edge(edges, indegree, left, right)
+
+    assert indegree[right] == 1
