@@ -26,7 +26,7 @@ import cirq
 import cirq_superstaq as css
 import tqdm
 
-import resource_estimation as rss
+import resource_superstaq as rss
 
 if TYPE_CHECKING:
     from typing import Iterator, Literal, Sequence
