@@ -1,3 +1,6 @@
+from resource_estimation.compile_gateset.ppm_compiler.clifford_propagation import (
+    propagate_single_qubit_cliffords,
+)
 from resource_estimation.compile_gateset.ppm_compiler.cnot_merging import (
     CNOTMergeTag,
     identify_cnot_merge_groups,
@@ -24,6 +27,7 @@ __all__ = [
     "ScheduleNode",
     "convert_cnot_groups_to_ppms",
     "identify_cnot_merge_groups",
+    "propagate_single_qubit_cliffords",
     "replace_resource_gates",
     "separate_qubit_lifetimes",
 ]

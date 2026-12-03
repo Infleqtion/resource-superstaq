@@ -12,6 +12,7 @@ from resource_estimation.compile_gateset.ppm_compiler import (
     PPMTag,
     convert_cnot_groups_to_ppms,
     identify_cnot_merge_groups,
+    propagate_single_qubit_cliffords,
 )
 from resource_estimation.compile_gateset.ppm_compiler.ppm_conversion_test import _assert_bell_free_equivalence
 from resource_estimation.compile_gateset.ppm_compiler.ppm_ir import _extract_groups, _FreshNames, _WireMap
@@ -115,3 +116,4 @@ def test_random_mixed_ppm_cnot_circuits_preserve_channel(
     source = cirq.Circuit(ops, strategy=cirq.InsertStrategy.NEW)
     compiled = convert_cnot_groups_to_ppms(identify_cnot_merge_groups(source), policy=ReadyOrder())
     _assert_bell_free_equivalence(source, compiled)
+    _assert_bell_free_equivalence(source, propagate_single_qubit_cliffords(compiled))
