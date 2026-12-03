@@ -5,6 +5,7 @@ from resource_estimation.compile_gateset.ppm_compiler.cnot_merging import (
 from resource_estimation.compile_gateset.ppm_compiler.input_normalization import (
     separate_qubit_lifetimes,
 )
+from resource_estimation.compile_gateset.ppm_compiler.metadata import PPMTag
 from resource_estimation.compile_gateset.ppm_compiler.resource_state_injection import (
     ResourceStateTag,
     replace_resource_gates,
@@ -12,8 +13,9 @@ from resource_estimation.compile_gateset.ppm_compiler.resource_state_injection i
 
 __all__ = [
     "CNOTMergeTag",
-    "identify_cnot_merge_groups",
+    "PPMTag",
     "ResourceStateTag",
+    "identify_cnot_merge_groups",
     "replace_resource_gates",
     "separate_qubit_lifetimes",
 ]
