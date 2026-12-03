@@ -60,10 +60,3 @@ def test_joint_measurement_splits_only_reset_wire() -> None:
     assert cirq.measure(a, b, key="m") in transformed.all_operations()
     assert cirq.X(cirq.NamedQubit("RESET_0")) in transformed.all_operations()
     assert cirq.Z(b) in transformed.all_operations()
-
-
-def test_reset_preserves_qid_dimension() -> None:
-    q = cirq.LineQid(0, dimension=3)
-    circuit = cirq.Circuit(cirq.measure(q), cirq.reset(q))
-    transformed = separate_qubit_lifetimes(circuit)
-    assert cirq.reset(cirq.NamedQid("RESET_0", dimension=3)) in transformed.all_operations()

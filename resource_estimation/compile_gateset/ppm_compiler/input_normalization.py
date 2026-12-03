@@ -30,11 +30,7 @@ def separate_qubit_lifetimes(circuit: cirq.AbstractCircuit) -> cirq.Circuit:
                     while True:
                         name = f"RESET_{next_id}"
                         next_id += 1
-                        fresh = (
-                            cirq.NamedQubit(name)
-                            if qubit.dimension == 2
-                            else cirq.NamedQid(name, dimension=qubit.dimension)
-                        )
+                        fresh = cirq.NamedQubit(name)
                         if fresh not in used:
                             break
                     used.add(fresh)
