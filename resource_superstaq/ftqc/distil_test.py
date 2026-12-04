@@ -16,12 +16,12 @@ from math import pi
 import cirq
 import pytest
 
-import resource_estimation.ftqc.compile_ftqc as comp
-import resource_estimation.ftqc.context as ctx
-import resource_estimation.ftqc.layout as lyt
-from resource_estimation.ftqc.architecture import DefaultMovement
-from resource_estimation.ftqc.distil import distil_15_to_1, precompute_distil_cost
-from resource_estimation.ftqc.lattice_surgery_primitives import Cultivate
+import resource_superstaq.ftqc.compile_ftqc as comp
+import resource_superstaq.ftqc.context as ctx
+import resource_superstaq.ftqc.layout as lyt
+from resource_superstaq.ftqc.architecture import DefaultMovement
+from resource_superstaq.ftqc.distil import distil_15_to_1, precompute_distil_cost
+from resource_superstaq.ftqc.lattice_surgery_primitives import Cultivate
 
 
 def test_15_to_one() -> None:

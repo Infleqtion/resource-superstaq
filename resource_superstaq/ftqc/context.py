@@ -16,8 +16,8 @@ from dataclasses import dataclass, field
 
 import cirq
 
-import resource_estimation.ftqc.codepatch as cpa
-import resource_estimation.ftqc.layout as lyt
+import resource_superstaq.ftqc.codepatch as cpa
+import resource_superstaq.ftqc.layout as lyt
 
 
 @dataclass(frozen=True)

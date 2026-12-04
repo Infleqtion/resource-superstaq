@@ -30,11 +30,11 @@ import tqdm
 if TYPE_CHECKING:
     from typing import Iterator, Sequence
 
-    from resource_estimation.ftqc.architecture import Architecture
-    from resource_estimation.typing import GateKey
+    from resource_superstaq.ftqc.architecture import Architecture
+    from resource_superstaq.typing import GateKey
 
-import resource_estimation.ftqc.architecture as arch
-import resource_estimation.ftqc.context as ctx
+import resource_superstaq.ftqc.architecture as arch
+import resource_superstaq.ftqc.context as ctx
 
 from . import codepatch as cpa
 from . import lattice_surgery_primitives as lsp

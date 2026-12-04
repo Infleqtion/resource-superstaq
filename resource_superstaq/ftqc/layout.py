@@ -17,7 +17,7 @@ import math
 import typing
 from dataclasses import dataclass, field
 
-import resource_estimation.ftqc.codepatch as cpa
+import resource_superstaq.ftqc.codepatch as cpa
 
 
 @dataclass(frozen=True)

@@ -20,12 +20,12 @@ import cirq
 import cirq_superstaq as css
 import pytest
 
-import resource_estimation.ftqc.architecture as arch
-import resource_estimation.ftqc.codepatch as cpa
-import resource_estimation.ftqc.compile_ftqc as comp
-import resource_estimation.ftqc.context as ctx
-import resource_estimation.ftqc.lattice_surgery_primitives as lsp
-import resource_estimation.ftqc.layout as lyt
+import resource_superstaq.ftqc.architecture as arch
+import resource_superstaq.ftqc.codepatch as cpa
+import resource_superstaq.ftqc.compile_ftqc as comp
+import resource_superstaq.ftqc.context as ctx
+import resource_superstaq.ftqc.lattice_surgery_primitives as lsp
+import resource_superstaq.ftqc.layout as lyt
 
 
 def make_context(

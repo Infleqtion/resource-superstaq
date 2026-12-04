@@ -26,14 +26,14 @@ import cirq_superstaq as css
 import numpy as np
 import qldpc
 
-import resource_estimation as rss
-import resource_estimation.ftqc.codepatch as codepatch
-import resource_estimation.ftqc.context as ctx
-import resource_estimation.ftqc.lattice_surgery_primitives as lsp
-import resource_estimation.ftqc.layout as lyt
-from resource_estimation.ftqc.distil import precompute_distil_cost
-from resource_estimation.ftqc.stim_functions import cultivate
-from resource_estimation.typing import CostDict, GateCounts, GateKey, _require_gate_operation
+import resource_superstaq as rss
+import resource_superstaq.ftqc.codepatch as codepatch
+import resource_superstaq.ftqc.context as ctx
+import resource_superstaq.ftqc.lattice_surgery_primitives as lsp
+import resource_superstaq.ftqc.layout as lyt
+from resource_superstaq.ftqc.distil import precompute_distil_cost
+from resource_superstaq.ftqc.stim_functions import cultivate
+from resource_superstaq.typing import CostDict, GateCounts, GateKey, _require_gate_operation
 
 NEUTRAL_GATES: dict[GateKey, float] = {  # From Harvard paper (https://arxiv.org/pdf/2506.20661)
     cirq.CZ: 0.27,

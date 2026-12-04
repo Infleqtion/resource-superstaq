@@ -22,14 +22,14 @@ import numpy as np
 import pytest
 import qldpc
 
-import resource_estimation.ftqc.architecture as arch
-import resource_estimation.ftqc.codepatch as codepatch
-import resource_estimation.ftqc.compile_ftqc as comp
-import resource_estimation.ftqc.context as ctx
-import resource_estimation.ftqc.lattice_surgery_primitives as lsp
-import resource_estimation.ftqc.layout as lyt
-from resource_estimation.ftqc.stim_functions import cultivate
-from resource_estimation.typing import GateCounts, _require_gate_operation
+import resource_superstaq.ftqc.architecture as arch
+import resource_superstaq.ftqc.codepatch as codepatch
+import resource_superstaq.ftqc.compile_ftqc as comp
+import resource_superstaq.ftqc.context as ctx
+import resource_superstaq.ftqc.lattice_surgery_primitives as lsp
+import resource_superstaq.ftqc.layout as lyt
+from resource_superstaq.ftqc.stim_functions import cultivate
+from resource_superstaq.typing import GateCounts, _require_gate_operation
 
 
 @pytest.fixture
@@ -963,7 +963,7 @@ def test_correction_exception(movement_architecture: arch.DefaultMovement) -> No
         _ = movement_architecture.correction_cost(cirq.X.on(cirq.GridQubit(0, 0)))
 
 
-@mock.patch("resource_estimation.ftqc.architecture.randint")
+@mock.patch("resource_superstaq.ftqc.architecture.randint")
 def test_dynamic_T_resource_counts(mock_randint: mock.MagicMock) -> None:
     arc = arch.DefaultMovement()
     qubit = cirq.GridQubit(0, 0)
@@ -985,7 +985,7 @@ def test_dynamic_T_resource_counts(mock_randint: mock.MagicMock) -> None:
     assert arc.op_time(static_correction) == static_correction_time
 
 
-@mock.patch("resource_estimation.ftqc.architecture.randint")
+@mock.patch("resource_superstaq.ftqc.architecture.randint")
 def test_dynamic_CCZ_resource_counts(mock_randint: mock.MagicMock) -> None:
     arc = arch.DefaultMovement()
     qubit_a, qubit_b, qubit_c = (cirq.GridQubit(0, 0), cirq.GridQubit(0, 1), cirq.GridQubit(0, 2))
