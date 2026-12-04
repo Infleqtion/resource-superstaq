@@ -17,6 +17,7 @@ import cirq
 import pytest
 
 from resource_estimation.clifford_verification import cliffords_equal
+from resource_estimation.clifford_verification.equality import _infer_boundaries
 
 
 def test_unitaries_and_idle_wires() -> None:
@@ -57,11 +58,12 @@ def test_cnot_ppm_interface() -> None:
 def test_records_are_traced_not_summed_as_amplitudes() -> None:
     a = cirq.LineQubit(0)
     measure = cirq.measure_single_paulistring(cirq.Z(a), key="m")
-    dephase = cirq.Circuit(measure)
+    # Keep the measured wire live so the comparison observes its post-measurement state.
+    dephase = cirq.Circuit(measure, cirq.I(a))
     assert not cliffords_equal(dephase, cirq.Circuit(cirq.I(a)))
-    assert cliffords_equal(dephase, cirq.Circuit(measure, measure))
+    assert cliffords_equal(dephase, cirq.Circuit(measure, measure, cirq.I(a)))
     assert cliffords_equal(
-        dephase, cirq.Circuit(cirq.measure_single_paulistring(-cirq.Z(a), key="renamed"))
+        dephase, cirq.Circuit(cirq.measure_single_paulistring(-cirq.Z(a), key="renamed"), cirq.I(a))
     )
     # Z conditioned on its own Z outcome changes branch phase only.
     assert cliffords_equal(dephase, dephase + cirq.Circuit(cirq.Z(a).with_classical_controls("m")))
@@ -122,8 +124,20 @@ def test_readout_conventions() -> None:
     measurement = cirq.Circuit(cirq.measure(a, key="m"), cirq.X(a))
     ppm = cirq.Circuit(cirq.measure_single_paulistring(cirq.Z(a), key="m"), cirq.X(a))
     assert cliffords_equal(measurement, ppm)
+    assert cliffords_equal(
+        cirq.Circuit(cirq.measure(a)), cirq.Circuit(cirq.measure_single_paulistring(cirq.Z(a)))
+    )
     with pytest.raises(ValueError, match="single-qubit"):
         cliffords_equal(
             cirq.Circuit(cirq.measure(a, cirq.LineQubit(1))),
             cirq.Circuit(cirq.measure(a, cirq.LineQubit(1))),
         )
+
+
+def test_terminal_measurement_boundaries() -> None:
+    a, b = cirq.LineQubit.range(2)
+    grouped = cirq.measure(a, b, key="m")
+    parity = cirq.measure_single_paulistring(cirq.X(a) * cirq.Z(b), key="p")
+    assert _infer_boundaries(cirq.Circuit(grouped)) == ((a, b), (), True)
+    assert _infer_boundaries(cirq.Circuit(grouped, cirq.X(b))) == ((a, b), (b,), True)
+    assert _infer_boundaries(cirq.Circuit(parity)) == ((a, b), (a, b), False)

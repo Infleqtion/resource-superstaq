@@ -26,14 +26,32 @@ def cliffords_equal(
     left: cirq.AbstractCircuit,
     right: cirq.AbstractCircuit,
 ) -> bool:
-    """Check exact equality of two clifford circuits via simulation.
+    """Check whether two circuits implement the same logical quantum channel.
 
-    Offers support for logical quantum channels of Cliffords, PPMs, single qubit measurement, and single-qubit Pauli and S/S-dagger corrections with affine conditions.
-    S corrections use exact weighted branching; other measurements remain symbolic.
-    Handles grouped resource-state preparation by separating out the resource states and checking they are
-    symbolically equal after performing simulation on the remaining Clifford circuit. Failure to
-    certify should not be taken as inequality of logical quantum channels for this reason.
-    Only unconditional compiler ResourceStateTag markers are accepted as resource preparations.
+    The comparison supports Clifford gates, initial resets, Pauli-product
+    measurements, and single-qubit Z readouts without readout noise. Measurement
+    records can drive single-qubit Pauli, S, or S-dagger corrections through
+    affine classical conditions. The comparison traces out the records.
+
+    For resource preparations declared with ResourceStateTag, the verifier
+    compares the preparation descriptors and treats the resource qubits as
+    additional inputs when comparing the remaining channels.
+
+    Args:
+        left: The first circuit to compare.
+        right: The second circuit to compare.
+
+    Returns:
+        True if the verifier certifies equality. False if the channels differ
+        and neither circuit has tagged resource preparations.
+
+    Raises:
+        NonCliffordError: A circuit contains a non-Clifford data gate.
+        NotCertifiedError: Resource preparation descriptors differ, or the
+            channels differ when resource qubits are treated as inputs. The
+            circuits may still agree for the supplied resource states.
+        ValueError: Logical input or output counts differ, a resource marker
+            is invalid, or a circuit uses an unsupported operation or condition.
     """
     # Pull out resource preparations so we can do clifford simulation on the remainder for left and right circuits
     left, left_resources = extract_resources(left)
@@ -65,7 +83,9 @@ def cliffords_equal(
     right_channel = channel_mixture(right, right_in + right_resource_qubits, right_out)
 
     # Check that whole resource preparations match, including ordered leg bases
-    if tuple(group.state for group in left_resources) != tuple(group.state for group in right_resources):
+    if tuple(group.state for group in left_resources) != tuple(
+        group.state for group in right_resources
+    ):
         raise NotCertifiedError("Not certified: resource-state preparations do not match")
     equal = channel_mixtures_equal(left_channel, right_channel)
     if not equal and (left_resources or right_resources):
@@ -75,11 +95,34 @@ def cliffords_equal(
     return equal
 
 
-# Allows us to have different physical wire counts while requiring us to match logical inputs/outputs
+def _consumed(q: cirq.Qid, last: dict[cirq.Qid, cirq.Operation]) -> bool:
+    return isinstance(last[q].untagged.gate, cirq.MeasurementGate) or (
+        isinstance(last[q].untagged.gate, cirq.PauliMeasurementGate)
+        and cirq.num_qubits(last[q]) == 1
+    )
+
+
+def _initialized(q: cirq.Qid, first: dict[cirq.Qid, cirq.Operation]) -> bool:
+    return isinstance(first[q].untagged.gate, cirq.ResetChannel)
+
+
 def _infer_boundaries(
     circuit: cirq.AbstractCircuit,
 ) -> tuple[tuple[cirq.Qid, ...], tuple[cirq.Qid, ...], bool]:
-    """Identify inputs and outputs to the circuit by excluding initial resets and terminal cirq.measure readouts."""
+    """Infer the boundaries of a circuit's logical inputs and outputs.
+
+    A reset on a qubit's first use excludes it from the inputs. A MeasurementGate
+    or single-qubit PauliMeasurementGate on its last excludes it from the
+    outputs. A joint Pauli measurement leaves its qubits live.
+
+    Args:
+        circuit: A circuit whose logical inputs and outputs are being inferred.
+
+    Returns:
+        A tuple (inputs, outputs, marked). Both qubit tuples follow Cirq's
+        default qubit order. The flag is True if any qubit was excluded from
+        either tuple, i.e. a nontrivial boundary was inferred.
+    """
     first: dict[cirq.Qid, cirq.Operation] = {}
     last: dict[cirq.Qid, cirq.Operation] = {}
     for operation in circuit.all_operations():
@@ -87,8 +130,6 @@ def _infer_boundaries(
             first.setdefault(q, operation)
             last[q] = operation
     order = tuple(cirq.QubitOrder.DEFAULT.order_for(circuit.all_qubits()))
-    # Inputs are qubits do not have their first operator as a reset.
-    inputs = tuple(q for q in order if not isinstance(first[q].untagged.gate, cirq.ResetChannel))
-    # Outputs are qubits that do not have their last operator as a measurement.
-    outputs = tuple(q for q in order if not isinstance(last[q].untagged.gate, cirq.MeasurementGate))
+    inputs = tuple(q for q in order if not _initialized(q, first))
+    outputs = tuple(q for q in order if not _consumed(q, last))
     return inputs, outputs, inputs != order or outputs != order
