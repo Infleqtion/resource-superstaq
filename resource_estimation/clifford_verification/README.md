@@ -157,6 +157,3 @@ python -m pytest resource_estimation/clifford_verification/tests -q
 
 - [Quick start](examples/quick_start.ipynb): run the README examples, including tagged T-state preparations.
 - [PPM rewrites](examples/cnot_ppm_verification.ipynb): display and verify the CNOT and GHZ rewrites, with negative controls and retained readouts.
-
-[Benchmarks](benchmarks/README.md) time the current implementation; historical
-results are kept separately and are not current performance claims.

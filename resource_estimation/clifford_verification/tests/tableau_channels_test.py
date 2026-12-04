@@ -25,7 +25,6 @@ import sympy
 from numpy.typing import NDArray
 
 from resource_estimation.clifford_verification import cliffords_equal
-from resource_estimation.clifford_verification.benchmarks.circuits import make_pair
 from resource_estimation.clifford_verification.stabilizers import Signature, reduced_signature
 from resource_estimation.clifford_verification.tableau_channels import channel_signature
 from resource_estimation.compile_gateset.ppm_compiler import ResourceStateTag
@@ -142,13 +141,6 @@ def test_adaptive_choi_against_dense(seed: int) -> None:
     assert cliffords_equal(circuit, circuit)
 
 
-@pytest.mark.parametrize("family", ["ghz", "random", "ppm"])
-def test_benchmark_pairs(family: str) -> None:
-    for n in (2, 4, 8):
-        left, right = make_pair(family, n, 4)
-        assert cliffords_equal(left, right)
-
-
 def test_gadget_and_resources() -> None:
     a, ao, b, bo, r = map(cirq.NamedQubit, ["a_in", "a_out", "b_in", "b_out", "resource"])
     original = cirq.Circuit(
@@ -192,9 +184,10 @@ def test_channel_not_sampled_state() -> None:
         cirq.Circuit(cirq.I(a)), cirq.Circuit(cirq.I(a), cirq.global_phase_operation(-1))
     )
     m = cirq.measure_single_paulistring(cirq.Z(a), key="m")
-    assert not cliffords_equal(cirq.Circuit(m), cirq.Circuit(cirq.I(a)))
-    assert cliffords_equal(cirq.Circuit(m), cirq.Circuit(m, m))
-    assert cliffords_equal(cirq.Circuit(m), cirq.Circuit(m, cirq.Z(a).with_classical_controls("m")))
+    live = cirq.Circuit(m, cirq.I(a))
+    assert not cliffords_equal(live, cirq.Circuit(cirq.I(a)))
+    assert cliffords_equal(live, cirq.Circuit(m, m, cirq.I(a)))
+    assert cliffords_equal(live, cirq.Circuit(m, cirq.Z(a).with_classical_controls("m")))
 
 
 def test_preparation_and_discard_boundaries() -> None:
@@ -234,7 +227,8 @@ def test_indexed_and_signed_corrections() -> None:
             cirq.Circuit(cirq.X(a).with_classical_controls("missing")), cirq.Circuit(cirq.I(a))
         )
     with pytest.raises(ValueError, match="Pauli"):
-        cliffords_equal(prefix + cirq.Circuit(cirq.H(b).with_classical_controls("m")), prefix)
+        invalid = prefix + cirq.Circuit(cirq.H(b).with_classical_controls("m"))
+        cliffords_equal(invalid, invalid)
 
 
 def test_cirq_clifford_gates_against_dense() -> None:
@@ -336,7 +330,7 @@ def test_s_branch_decompositions_and_correlated_controls() -> None:
     a, b = cirq.LineQubit.range(2)
     measurement = cirq.measure_single_paulistring(cirq.Z(a), key="m")
     # On its measured eigenstate, S changes only an unobservable branch phase.
-    plain = cirq.Circuit(measurement)
+    plain = cirq.Circuit(measurement, cirq.I(a))
     assert cliffords_equal(plain, plain + cirq.Circuit(cirq.S(a).with_classical_controls("m")))
     # Two S corrections with the same bit are Z; only two cases are reachable.
     prefix = cirq.Circuit(measurement, cirq.I(b))
