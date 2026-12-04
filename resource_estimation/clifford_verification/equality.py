@@ -95,15 +95,14 @@ def cliffords_equal(
     return equal
 
 
-def _consumed(q: cirq.Qid, last: dict[cirq.Qid, cirq.Operation]) -> bool:
-    return isinstance(last[q].untagged.gate, cirq.MeasurementGate) or (
-        isinstance(last[q].untagged.gate, cirq.PauliMeasurementGate)
-        and cirq.num_qubits(last[q]) == 1
+def _consumed(q: cirq.Qid, last: cirq.Operation) -> bool:
+    return isinstance(last.untagged.gate, cirq.MeasurementGate) or (
+        isinstance(last.untagged.gate, cirq.PauliMeasurementGate) and cirq.num_qubits(last) == 1
     )
 
 
-def _initialized(q: cirq.Qid, first: dict[cirq.Qid, cirq.Operation]) -> bool:
-    return isinstance(first[q].untagged.gate, cirq.ResetChannel)
+def _initialized(q: cirq.Qid, first: cirq.Operation) -> bool:
+    return isinstance(first.untagged.gate, cirq.ResetChannel)
 
 
 def _infer_boundaries(
@@ -130,6 +129,6 @@ def _infer_boundaries(
             first.setdefault(q, operation)
             last[q] = operation
     order = tuple(cirq.QubitOrder.DEFAULT.order_for(circuit.all_qubits()))
-    inputs = tuple(q for q in order if not _initialized(q, first))
-    outputs = tuple(q for q in order if not _consumed(q, last))
+    inputs = tuple(q for q in order if not _initialized(q, first[q]))
+    outputs = tuple(q for q in order if not _consumed(q, last[q]))
     return inputs, outputs, inputs != order or outputs != order
