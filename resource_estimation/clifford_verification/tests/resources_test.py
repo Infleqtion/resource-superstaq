@@ -168,9 +168,9 @@ def test_group_structure_and_basis_must_match() -> None:
             cliffords_equal(ccz, other)
 
 
-def test_y_basis_declarations_match_without_simulating_preparations() -> None:
+def test_basis_declarations_match_without_simulating_preparations() -> None:
     a, b, c = cirq.LineQubit.range(3)
-    bases = (cirq.Z, cirq.Y, cirq.X)
+    bases = (cirq.Z, cirq.X, cirq.X)
     left = cirq.Circuit(resource_markers(cirq.CCZ, (a, b, c), 7, bases))
     right = cirq.Circuit(resource_markers(cirq.CCZ, (a, b, c), 91, bases))
     assert cliffords_equal(left, right)

@@ -18,6 +18,12 @@ import pytest
 
 from resource_estimation.clifford_verification import cliffords_equal
 from resource_estimation.clifford_verification.equality import _infer_boundaries
+from resource_estimation.compile_gateset.ppm_compiler import (
+    CNOTMergeTag,
+    PPMTag,
+    convert_cnot_groups_to_ppms,
+    propagate_single_qubit_cliffords,
+)
 
 
 def test_unitaries_and_idle_wires() -> None:
@@ -141,3 +147,35 @@ def test_terminal_measurement_boundaries() -> None:
     assert _infer_boundaries(cirq.Circuit(grouped)) == ((a, b), (), True)
     assert _infer_boundaries(cirq.Circuit(grouped, cirq.X(b))) == ((a, b), (b,), True)
     assert _infer_boundaries(cirq.Circuit(parity)) == ((a, b), (a, b), False)
+
+
+@pytest.mark.parametrize("basis", [cirq.X, cirq.Z])
+def test_compiler_head_replacements_preserve_logical_order(basis: cirq.Pauli) -> None:
+    head, b, c = cirq.LineQubit.range(3)
+    first, second = (
+        (cirq.CNOT(head, b), cirq.CNOT(head, c))
+        if basis == cirq.Z
+        else (cirq.CNOT(b, head), cirq.CNOT(c, head))
+    )
+    original = cirq.Circuit(first, cirq.H(head), second)
+    grouped = cirq.Circuit(
+        first.with_tags(CNOTMergeTag(0, basis)),
+        cirq.H(head),
+        second.with_tags(CNOTMergeTag(1, basis)),
+    )
+    compiled = convert_cnot_groups_to_ppms(grouped)
+    tags = {
+        tag.group_id: tag
+        for op in compiled.all_operations()
+        for tag in op.tags
+        if isinstance(tag, PPMTag)
+    }
+    assert tags[1].head_input == tags[0].head_output
+    for circuit in (compiled, propagate_single_qubit_cliffords(compiled)):
+        output = tags[1].head_output
+        assert _infer_boundaries(circuit) == ((head, b, c), (output, b, c), True)
+        assert cliffords_equal(original, circuit)
+        assert not cliffords_equal(original, circuit + cirq.Circuit(cirq.X(output)))
+        assert cliffords_equal(
+            original + cirq.Circuit(cirq.measure(head)), circuit + cirq.Circuit(cirq.measure(output))
+        )
