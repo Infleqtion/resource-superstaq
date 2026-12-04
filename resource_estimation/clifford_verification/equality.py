@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import cirq
 
+from resource_estimation.compile_gateset.ppm_compiler.metadata import PPMTag
+
 from .resources import NotCertifiedError, extract_resources
 from .stabilizers import channel_mixtures_equal
 from .tableau_channels import channel_mixture
@@ -32,6 +34,10 @@ def cliffords_equal(
     measurements, and single-qubit Z readouts without readout noise. Measurement
     records can drive single-qubit Pauli, S, or S-dagger corrections through
     affine classical conditions. The comparison traces out the records.
+
+    Compiler PPMTag preparations move a logical head onto a fresh wire.
+    Inputs and outputs are ordered by the original logical qubits, following
+    replacement chains to find the physical output for each head.
 
     For resource preparations declared with ResourceStateTag, the verifier
     compares the preparation descriptors and treats the resource qubits as
@@ -95,40 +101,63 @@ def cliffords_equal(
     return equal
 
 
-def _consumed(q: cirq.Qid, last: cirq.Operation) -> bool:
+def _consumed(last: cirq.Operation) -> bool:
     return isinstance(last.untagged.gate, cirq.MeasurementGate) or (
         isinstance(last.untagged.gate, cirq.PauliMeasurementGate) and cirq.num_qubits(last) == 1
     )
 
 
-def _initialized(q: cirq.Qid, first: cirq.Operation) -> bool:
-    return isinstance(first.untagged.gate, cirq.ResetChannel)
+def _collect_wire_uses(
+    circuit: cirq.AbstractCircuit,
+) -> tuple[dict[cirq.Qid, cirq.Operation], dict[cirq.Qid, cirq.Operation], dict[cirq.Qid, cirq.Qid]]:
+    """Collect first and last operations per wire and the head replacements declared by PPM tags."""
+    first: dict[cirq.Qid, cirq.Operation] = {}
+    last: dict[cirq.Qid, cirq.Operation] = {}
+    successors: dict[cirq.Qid, cirq.Qid] = {}
+    replacements: set[cirq.Qid] = set()
+    for operation in circuit.all_operations():
+        for tag in operation.tags:
+            if isinstance(tag, PPMTag):
+                if operation.qubits != (tag.head_output,) or tag.head_output in first:
+                    raise ValueError("A PPM initialization must be the first use of its output")
+                if tag.head_input in successors or tag.head_output in replacements:
+                    raise ValueError("PPM head replacements must form disjoint chains")
+                successors[tag.head_input] = tag.head_output
+                replacements.add(tag.head_output)
+        for q in operation.qubits:
+            first.setdefault(q, operation)
+            last[q] = operation
+
+    return first, last, successors
+
+
+def _logical_outputs(
+    roots: tuple[cirq.Qid, ...],
+    successors: dict[cirq.Qid, cirq.Qid],
+    last: dict[cirq.Qid, cirq.Operation],
+) -> tuple[cirq.Qid, ...]:
+    """Follow disjoint replacement chains in logical order and retain their live endpoints."""
+    outputs = []
+    traversed = 0
+    for wire in roots:
+        while wire in successors:
+            if not _consumed(last[wire]):
+                raise ValueError("A replaced PPM head must end in a readout")
+            wire = successors[wire]
+            traversed += 1
+        if not _consumed(last[wire]):
+            outputs.append(wire)
+    if traversed != len(successors):
+        raise ValueError("PPM replacement chain has a cycle or a missing head input")
+    return tuple(outputs)
 
 
 def _infer_boundaries(
     circuit: cirq.AbstractCircuit,
 ) -> tuple[tuple[cirq.Qid, ...], tuple[cirq.Qid, ...], bool]:
-    """Infer the boundaries of a circuit's logical inputs and outputs.
-
-    A reset on a qubit's first use excludes it from the inputs. A MeasurementGate
-    or single-qubit PauliMeasurementGate on its last excludes it from the
-    outputs. A joint Pauli measurement leaves its qubits live.
-
-    Args:
-        circuit: A circuit whose logical inputs and outputs are being inferred.
-
-    Returns:
-        A tuple (inputs, outputs, marked). Both qubit tuples follow Cirq's
-        default qubit order. The flag is True if any qubit was excluded from
-        either tuple, i.e. a nontrivial boundary was inferred.
-    """
-    first: dict[cirq.Qid, cirq.Operation] = {}
-    last: dict[cirq.Qid, cirq.Operation] = {}
-    for operation in circuit.all_operations():
-        for q in operation.qubits:
-            first.setdefault(q, operation)
-            last[q] = operation
-    order = tuple(cirq.QubitOrder.DEFAULT.order_for(circuit.all_qubits()))
-    inputs = tuple(q for q in order if not _initialized(q, first[q]))
-    outputs = tuple(q for q in order if not _consumed(q, last[q]))
-    return inputs, outputs, inputs != order or outputs != order
+    """Return physical input and output wires in their original logical qubit order."""
+    first, last, successors = _collect_wire_uses(circuit)
+    roots = cirq.QubitOrder.DEFAULT.order_for(first.keys() - successors.values())
+    inputs = tuple(q for q in roots if not isinstance(first[q].untagged.gate, cirq.ResetChannel))
+    outputs = _logical_outputs(roots, successors, last)
+    return inputs, outputs, len(inputs) != len(first) or len(outputs) != len(first)

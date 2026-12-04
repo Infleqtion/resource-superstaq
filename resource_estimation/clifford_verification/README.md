@@ -23,8 +23,8 @@ Inputs must be well-formed Cirq circuits using only dimension-two qubits.
 
 - First-use resets identify prepared |0> ancillas, removing those logical inputs.
 - Terminal ordinary `cirq.measure(q)` readouts consume their quantum outputs.
-- Pauli parity measurements retain their quantum wires.
-- Remaining inputs and outputs match by Cirq's default qubit order.
+- Terminal single-qubit Pauli readouts also consume their outputs. Joint Pauli measurements retain their wires.
+- A compiler `PPMTag` prepares a fresh replacement for its head. Outputs follow these replacements in the original logical qubits' Cirq order, including when a head moves several times.
 - With no boundary markers or resources, both circuits use the union of qubits;
   absent wires are idle.
 
@@ -156,4 +156,4 @@ python -m pytest resource_estimation/clifford_verification/tests -q
   calculations, signed measurements, adaptive corrections, and resource gadgets.
 
 - [Quick start](examples/quick_start.ipynb): run the README examples, including tagged T-state preparations.
-- [PPM rewrites](examples/cnot_ppm_verification.ipynb): display and verify the CNOT and GHZ rewrites, with negative controls and retained readouts.
+- [PPM rewrites](examples/ppm_rewrites.ipynb): display and verify the CNOT and GHZ rewrites, with negative controls and retained readouts.
