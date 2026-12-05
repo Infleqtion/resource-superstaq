@@ -17,8 +17,8 @@ import cirq
 import pytest
 from qldpc import codes
 
-import resource_superstaq.ftqc.codepatch as cpa
-import resource_superstaq.ftqc.lattice_surgery_primitives as lsp
+from . import codepatch as cpa
+from . import lattice_surgery_primitives as lsp
 
 
 @pytest.mark.parametrize(

@@ -13,9 +13,8 @@
 # limitations under the License.
 import pytest
 
-from resource_superstaq.ftqc import layout2 as lyt
-
 from . import codepatch as cpa
+from . import layout2 as lyt
 
 
 def placed_zone(row: int, col: int, rows: int, cols: int) -> lyt.Placement:

@@ -22,7 +22,7 @@ import qldpc
 import sympy
 from qldpc import codes
 
-import resource_superstaq.ftqc.layout2 as lyt
+from . import layout2 as lyt
 
 
 def _validate_id(value: int, name: str) -> int:
