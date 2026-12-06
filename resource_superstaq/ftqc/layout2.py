@@ -13,6 +13,7 @@
 # limitations under the License.
 from __future__ import annotations
 
+import itertools
 import math
 import typing
 from dataclasses import dataclass, field
@@ -73,11 +74,11 @@ class Placement:
         )
 
     def contains(self, row: int, col: int) -> bool:
-        """Determine if coordinate is contained within the rectangle of the Placement"""
-        return (self.row <= row <= self.row_end) and (self.col <= col <= self.col_end)
+        """Return whether a coordinate lies within the placement."""
+        return self.row <= row < self.row_end and self.col <= col < self.col_end
 
 
-@dataclass
+@dataclass(frozen=True)
 class Zone:
     rows: int
     cols: int
@@ -105,7 +106,21 @@ class Layout:
     regions: dict[int, Placement] = field(default_factory=dict)
     site_spacing: int = 4  # um between grid locations
 
-    # Might want a method that checks no overlapping placements or something similar
+    def __post_init__(self) -> None:
+        # Check for any overlapping placements
+        if any(p1.overlaps(p2) for p1, p2 in itertools.combinations(self.placements.values(), 2)):
+            raise ValueError("Placement dictionary contains overlapping placements")
+        # Check for any placements out of bounds
+        if not all(self.in_bounds(p) for p in self.placements.values()):
+            raise ValueError("Placement dictionary contains placements out of bounds")
+        # Check for duplicate patch ids
+        patch_ids = [
+            p.element.patch_id
+            for p in self.placements.values()
+            if isinstance(p.element, cpa.CodePatch)
+        ]
+        if len(set(patch_ids)) != len(patch_ids):
+            raise ValueError("Placement dictionary contains duplicate patch ids")
 
     def add(self, element: Placeable, row: int, col: int) -> int:
         """Adds a new proposed placement if possible, returning its unique identifier"""
@@ -114,6 +129,14 @@ class Layout:
             raise ValueError("This placement is out of bounds")
         if self.occupied(placement=candidate_placement):
             raise ValueError("This space is already occupied")
+        if isinstance(element, cpa.CodePatch):
+            placed_patch_ids = {
+                p.element.patch_id
+                for p in self.placements.values()
+                if isinstance(p.element, cpa.CodePatch)
+            }
+            if element.patch_id in placed_patch_ids:
+                raise ValueError(f"Patch ID {element.patch_id} is already taken")
         next_id = max(self.placements, default=0) + 1
         self.placements[next_id] = candidate_placement
         return next_id
@@ -165,11 +188,11 @@ class Layout:
         raise ValueError(f"Found no CodePatch with patch_id={patch_id} in Layout")
 
     def at(self, row: int, col: int) -> Placement | None:
-        """Return the Placement at the specified coordinate if there is one, else return None"""
-        candidates = {p for p in self.placements.values() if p.contains(row, col)}
-        if not candidates:
-            return None
-        return candidates.pop()
+        """Return the placement containing the given coordinate."""
+        valid_placements = (
+            placement for placement in self.placements.values() if placement.contains(row, col)
+        )
+        return next(valid_placements, None)
 
 
 def generate_movement_layout(
@@ -189,6 +212,8 @@ def generate_movement_layout(
         + 31 * t_distillation_factories  # 15 ancilla + 15 Cult + 1 Out
         + 23 * ccz_distillation_factories  # 8 Cult + 12 Ancilla + 3 Out
     )
+    if total_surface_code_patches <= 0:
+        raise ValueError("Total patches must be positive")
     patch_grid_length = math.ceil(math.sqrt(total_surface_code_patches))
     patch_length = 2 * surface_code_distance - 1
     required_rows = math.ceil(total_surface_code_patches / patch_grid_length) * patch_length
