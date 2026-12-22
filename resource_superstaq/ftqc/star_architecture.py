@@ -26,14 +26,28 @@ import resource_superstaq.typing as rst
 
 class BicycleChainArchitecture(arch.Architecture):
     """Bicycle Chain Architecture based on https://arxiv.org/pdf/2606.25011.
+    The cost model assumes the [[14l, 2l, 6]] bicycle chain
+    code family and is not intended for arbitrary BB codes.
+
     This model does not currently account for physical move sequences within an atom array.
     It merely assumes that all moves take the same amount of time.
         - Moves to and from zones take one unit
         - Cyclic shifts (QubitPermutationGate) take two moves
-        - CNOT takes one move (within the entangling zone)
-        - Syndrome Extraction takes eight moves
+        - CNOT takes two moves (to bring blocks together and apart)
+        - Syndrome Extraction takes eight moves per round
+
     The outer RUS component of RZ injection is assumed to be handled already.
-    The inner RUS proceedure follows a user-specified number of repetitions.
+    The inner RUS procedure follows a user-specified number of repetitions.
+
+    Rz state preparation assumes three TMR partitions,
+    independent of rotation angle. Initial data qubit resets
+    are not included in the preparation cost.
+
+    Block operations are assumed to act on complete code
+    blocks. Block membership is handled by the compiler.
+
+    Physical qubit accounting and layout-dependent movement
+    costs are not currently supported.
     """
 
     def __init__(
@@ -267,7 +281,7 @@ class BicycleChainArchitecture(arch.Architecture):
     def rz_prep_cost(self, op: cirq.GateOperation, **kwargs: object) -> rst.CostDict:
         """Cost to prepare an Rz state where each logical qubit gets a unique angle.
         Assumes the angle doubling injection loop is handled outside.
-        Assumes a user-specified repetition rate for the interal state preparation loop.
+        Assumes a user-specified repetition rate for the internal state preparation loop.
         """
         return self._rz_prep_cost
 
