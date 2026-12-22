@@ -5,17 +5,17 @@ import resource_superstaq.ftqc.lattice_surgery_primitives as lsp
 import cirq_superstaq as css
 import resource_superstaq.ftqc.star_architecture as star
 import typing
+import sympy
 
-from sympy.abc import x, y
 
 # I'll have to review this much more closely
 
 @pytest.fixture
 def bb_code() -> qldpc.codes.BBCode:
-    a = 1 + y**3 + x*y**2 + x*y**4
-    b = 1 + y**4 + x**3*y**5 + x**3*y**3
-
-    code = qldpc.codes.BBCode({x: 4, y: 7}, a, b)
+    x, y = sympy.Symbol("x"), sympy.Symbol("y")
+    poly_a = 1 + y**3 + x*y**2 + x*y**4
+    poly_b = 1 + y**4 + x**3*y**5 + x**3*y**3
+    code = qldpc.codes.BBCode({x: 4, y: 7}, poly_a, poly_b)
 
     assert len(code) == 56
     assert code.dimension == 8
@@ -23,9 +23,7 @@ def bb_code() -> qldpc.codes.BBCode:
     return code
 
 @pytest.fixture
-def bicycle_architecture(
-    bb_code: qldpc.codes.BBCode,
-) -> star.BicycleChainArchitecture:
+def bicycle_architecture(bb_code: qldpc.codes.quantum.BBCode) -> star.BicycleChainArchitecture:
     return star.BicycleChainArchitecture(
         code=bb_code,
         syndrome_rounds=1,
