@@ -1,26 +1,43 @@
+# Copyright 2026 Infleqtion
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+import typing
+
+import cirq
+import cirq_superstaq as css
 import pytest
 import qldpc
-import cirq
-import resource_superstaq.ftqc.lattice_surgery_primitives as lsp
-import cirq_superstaq as css
-import resource_superstaq.ftqc.star_architecture as star
-import typing
 import sympy
 
+import resource_superstaq.ftqc.lattice_surgery_primitives as lsp
+import resource_superstaq.ftqc.star_architecture as star
+import resource_superstaq.typing as rst
 
 # I'll have to review this much more closely
+
 
 @pytest.fixture
 def bb_code() -> qldpc.codes.BBCode:
     x, y = sympy.Symbol("x"), sympy.Symbol("y")
-    poly_a = 1 + y**3 + x*y**2 + x*y**4
-    poly_b = 1 + y**4 + x**3*y**5 + x**3*y**3
+    poly_a = 1 + y**3 + x * y**2 + x * y**4
+    poly_b = 1 + y**4 + x**3 * y**5 + x**3 * y**3
     code = qldpc.codes.BBCode({x: 4, y: 7}, poly_a, poly_b)
 
     assert len(code) == 56
     assert code.dimension == 8
 
     return code
+
 
 @pytest.fixture
 def bicycle_architecture(bb_code: qldpc.codes.quantum.BBCode) -> star.BicycleChainArchitecture:
@@ -30,8 +47,10 @@ def bicycle_architecture(bb_code: qldpc.codes.quantum.BBCode) -> star.BicycleCha
         state_prep_repetition=1,
     )
 
+
 def test_expected_name(bicycle_architecture: star.BicycleChainArchitecture) -> None:
     assert bicycle_architecture.__name__ == "BicycleChainSTAR"
+
 
 def test_bicycle_clifford_costs(
     bicycle_architecture: star.BicycleChainArchitecture,
@@ -86,9 +105,8 @@ def test_bicyle_syndrome_extract_cost(
 
     assert arc.op_time(op) == pytest.approx(5492.16)
 
-def test_bicycle_permutation_cost(
-        bicycle_architecture: star.BicycleChainArchitecture
-) -> None:
+
+def test_bicycle_permutation_cost(bicycle_architecture: star.BicycleChainArchitecture) -> None:
     arc = bicycle_architecture
     qubits = cirq.LineQubit.range(4)
     op = cirq.QubitPermutationGate([1, 2, 3, 0]).on(*qubits)
@@ -97,16 +115,18 @@ def test_bicycle_permutation_cost(
     assert arc.moment_cost(op) == {css.MovementGate: 2}
     assert arc.op_time(op) == pytest.approx(1000.00)
 
+
 def test_bicycle_move_cost(
     bicycle_architecture: star.BicycleChainArchitecture,
 ) -> None:
     arc = bicycle_architecture
     qubits = cirq.LineQubit.range(4)
-    op = css.MovementGate({0: 1, 1:2, 2: 3, 3: 0}).on(*qubits)
+    op = css.MovementGate({0: 1, 1: 2, 2: 3, 3: 0}).on(*qubits)
 
     assert arc.gate_cost(op) == {css.MovementGate: 1}
     assert arc.moment_cost(op) == {css.MovementGate: 1}
     assert arc.op_time(op) == pytest.approx(500.00)
+
 
 @pytest.mark.parametrize("basis", ("X", "Z"))
 def test_bicycle_measure_cost(
@@ -117,8 +137,8 @@ def test_bicycle_measure_cost(
     qubits = cirq.LineQubit.range(4)
     op = lsp.BlockMeasure(4, basis).on(*qubits)
 
-    expected_gate_cost = {cirq.MeasurementGate: 56}
-    expected_moment_cost = {cirq.MeasurementGate: 1}
+    expected_gate_cost: rst.GateCounts = {cirq.MeasurementGate: 56}
+    expected_moment_cost: rst.GateCounts = {cirq.MeasurementGate: 1}
     expected_op_time = 1000.00
     if basis == "X":
         expected_gate_cost[cirq.PhasedXZGate] = 56
@@ -130,8 +150,9 @@ def test_bicycle_measure_cost(
     assert arc.op_time(op) == pytest.approx(expected_op_time)
 
     bad_op = cirq.CNOT.on(*qubits[:2])
-    with pytest.raises(ValueError, match="not an instance of BlockMeasure"):
-        _ = arc.measure_cost(bad_op)
+    with pytest.raises(TypeError, match="not an instance of BlockMeasure"):
+        _ = arc.measure_cost(bad_op)  # type: ignore[arg-type]
+
 
 def test_bicycle_reset_cost(
     bicycle_architecture: star.BicycleChainArchitecture,
@@ -143,6 +164,7 @@ def test_bicycle_reset_cost(
     assert arc.gate_cost(op) == {cirq.ResetChannel: 56}
     assert arc.moment_cost(op) == {cirq.ResetChannel: 1}
     assert arc.op_time(op) == 400.00
+
 
 @pytest.mark.parametrize("repetitions", (1, 3))
 def test_rz_prep_cost(
@@ -175,15 +197,11 @@ def test_rz_prep_cost(
     }
 
     assert arc.gate_cost(op) == {
-        gate: count * repetitions
-        for gate, count in expected_gate_cost.items()
+        gate: count * repetitions for gate, count in expected_gate_cost.items()
     }
 
     assert arc.moment_cost(op) == {
-        gate: count * repetitions
-        for gate, count in expected_moment_cost.items()
+        gate: count * repetitions for gate, count in expected_moment_cost.items()
     }
 
-    assert arc.op_time(op) == pytest.approx(
-        11025.4 * repetitions
-    )
+    assert arc.op_time(op) == pytest.approx(11025.4 * repetitions)

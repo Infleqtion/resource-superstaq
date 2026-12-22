@@ -1,12 +1,27 @@
-import resource_superstaq.ftqc.architecture as arch
-import resource_superstaq.ftqc.lattice_surgery_primitives as lsp
-import qldpc
-import cirq
-import typing
-import cirq_superstaq as css
-import resource_superstaq.typing as rst
+# Copyright 2026 Infleqtion
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 import collections
 import math
+import typing
+
+import cirq
+import cirq_superstaq as css
+import qldpc
+
+import resource_superstaq.ftqc.architecture as arch
+import resource_superstaq.ftqc.lattice_surgery_primitives as lsp
+import resource_superstaq.typing as rst
 
 
 class BicycleChainArchitecture(arch.Architecture):
@@ -18,11 +33,11 @@ class BicycleChainArchitecture(arch.Architecture):
     # For logical CNOT, I assume you have to do a single move within the entangling zone to line up qubits
     # I wrote this `BlockGate` thing to capture my assumption that the compiler above would be responsible for handling the distinction between logical qubits and code patches
     def __init__(
-            self, 
-            code: qldpc.codes.quantum.BBCode, 
-            syndrome_rounds: int = 1,
-            state_prep_repetition: int = 1,
-        ):
+        self,
+        code: qldpc.codes.quantum.BBCode,
+        syndrome_rounds: int = 1,
+        state_prep_repetition: int = 1,
+    ):
         self.syndrome_rounds = syndrome_rounds
         self.state_prep_repetition = state_prep_repetition
         super().__init__(code, distance_to_use=6)
@@ -53,10 +68,10 @@ class BicycleChainArchitecture(arch.Architecture):
         }
 
     @property
-    def _cnot_cost(self) -> rst.CostDict: 
+    def _cnot_cost(self) -> rst.CostDict:
         data_qubits = len(self._code)
         gate_cost: rst.GateCounts = {
-            cirq.PhasedXZGate: 2*data_qubits,
+            cirq.PhasedXZGate: 2 * data_qubits,
             cirq.CZ: data_qubits,
             css.MovementGate: 2,  # Assuming move together then apart
         }
@@ -79,25 +94,25 @@ class BicycleChainArchitecture(arch.Architecture):
         syndrome_depth = 8  # From the paper
         # Unoptimized CNOT-CZ decomposition
         gate_cost: rst.GateCounts = {
-            cirq.PhasedXZGate: data_qubits*rounds*(2*syndrome_depth+1),
-            cirq.CZ: data_qubits*syndrome_depth*rounds,
-            css.MovementGate: syndrome_depth*rounds,
-            cirq.MeasurementGate: data_qubits*rounds,
-            cirq.ResetChannel: data_qubits*rounds,
+            cirq.PhasedXZGate: data_qubits * rounds * (2 * syndrome_depth + 1),
+            cirq.CZ: data_qubits * syndrome_depth * rounds,
+            css.MovementGate: syndrome_depth * rounds,
+            cirq.MeasurementGate: data_qubits * rounds,
+            cirq.ResetChannel: data_qubits * rounds,
         }
         moment_cost: rst.GateCounts = {
             cirq.PhasedXZGate: (2 * syndrome_depth + 2) * rounds,
-            cirq.CZ: syndrome_depth*rounds,
-            css.MovementGate: syndrome_depth*rounds,
+            cirq.CZ: syndrome_depth * rounds,
+            css.MovementGate: syndrome_depth * rounds,
             cirq.MeasurementGate: rounds,
             cirq.ResetChannel: rounds,
         }
         op_time = self.total_time(moment_cost_dict=moment_cost)
         return rst.CostDict(op_time=op_time, gate_cost=gate_cost, moment_cost=moment_cost)
-    
-    def syndrome_extract_cost(self, op: cirq.GateOperation, **kwargs: object) -> rst.CostDict:
+
+    def syndrome_extract_cost(self, op: cirq.Operation, **kwargs: object) -> rst.CostDict:
         return self._syndrome_extract_cost
-        
+
     @property
     def _z_syndrome_extract_cost(self) -> rst.CostDict:
         # Single round of Z-only syndrome extraction
@@ -126,23 +141,24 @@ class BicycleChainArchitecture(arch.Architecture):
             gate_cost=gate_cost,
             moment_cost=moment_cost,
         )
+
     def _tmr_cost(self, m: int, k: int, partitions: int) -> rst.CostDict:
         cz_count = 2 * k * (m - partitions)
         cz_depth = 2 * (math.ceil(m / partitions) - 1)
 
-        tmr_gate_cost = collections.Counter({
+        tmr_gate_cost: rst.GateCounts = {
             cirq.PhasedXZGate: 2 * cz_count + k * partitions,
             cirq.CZ: cz_count,
-        })
+        }
 
-        tmr_moment_cost = collections.Counter({
+        tmr_moment_cost: rst.GateCounts = {
             cirq.PhasedXZGate: 2 * cz_depth + 1,
             cirq.CZ: cz_depth,
-        })
+        }
         op_time = self.total_time(moment_cost_dict=tmr_moment_cost)
         return rst.CostDict(op_time=op_time, gate_cost=tmr_gate_cost, moment_cost=tmr_moment_cost)
-    
-    def _measure_cost(self, basis: typing.Literal["X", "Z"]) -> rst.CostDict:
+
+    def _block_measure_cost(self, basis: typing.Literal["X", "Z"]) -> rst.CostDict:
         gate_cost: rst.GateCounts = {cirq.MeasurementGate: len(self._code)}
         moment_cost: rst.GateCounts = {cirq.MeasurementGate: 1}
         if basis == "X":
@@ -150,58 +166,62 @@ class BicycleChainArchitecture(arch.Architecture):
             moment_cost[cirq.PhasedXZGate] = 1
         op_time = self.total_time(moment_cost_dict=moment_cost)
         return rst.CostDict(op_time=op_time, moment_cost=moment_cost, gate_cost=gate_cost)
-    
+
     def measure_cost(self, op: cirq.GateOperation, **kwargs: object) -> rst.CostDict:
         if not isinstance(op.gate, lsp.BlockMeasure):
-            raise ValueError("Operation is not an instance of BlockMeasure")
-        return self._measure_cost(op.gate.basis)
-    
+            raise TypeError("Operation is not an instance of BlockMeasure")
+        return self._block_measure_cost(op.gate.basis)
+
     @property
-    def _h_cost(self):
+    def _h_cost(self) -> rst.CostDict:
         gate_cost: rst.GateCounts = {cirq.PhasedXZGate: len(self._code)}
         moment_cost: rst.GateCounts = {cirq.PhasedXZGate: 1}
         op_time = self.total_time(moment_cost_dict=moment_cost)
         return rst.CostDict(op_time=op_time, moment_cost=moment_cost, gate_cost=gate_cost)
+
     def h_cost(self, op: cirq.GateOperation, **kwargs: object) -> rst.CostDict:
         return self._h_cost
-    
+
     @property
-    def _s_cost(self):
+    def _s_cost(self) -> rst.CostDict:
         gate_cost: rst.GateCounts = {cirq.PhasedXZGate: len(self._code)}
         moment_cost: rst.GateCounts = {cirq.PhasedXZGate: 1}
         op_time = self.total_time(moment_cost_dict=moment_cost)
         return rst.CostDict(op_time=op_time, moment_cost=moment_cost, gate_cost=gate_cost)
+
     def s_cost(self, op: cirq.GateOperation, **kwargs: object) -> rst.CostDict:
         return self._s_cost
-    
+
     @property
     def _permutation_cost(self) -> rst.CostDict:
         gate_cost: rst.GateCounts = {css.MovementGate: 2}
         moment_cost: rst.GateCounts = {css.MovementGate: 2}
         op_time = self.total_time(moment_cost_dict=moment_cost)
         return rst.CostDict(op_time=op_time, moment_cost=moment_cost, gate_cost=gate_cost)
+
     def permutation_cost(self, op: cirq.GateOperation, **kwargs: object) -> rst.CostDict:
         """Cost to implement a cyclic shift operation, which permutes logical qubits within a patch.
         Assumes two moves are used to carry it out.
         """
         return self._permutation_cost
-    
+
     @property
-    def _move_cost(self):
+    def _move_cost(self) -> rst.CostDict:
         gate_cost: rst.GateCounts = {css.MovementGate: 1}
-        moment_cost: rst.GateCounts = {css.MovementGate : 1}
+        moment_cost: rst.GateCounts = {css.MovementGate: 1}
         op_time = self.total_time(moment_cost_dict=moment_cost)
         return rst.CostDict(op_time=op_time, moment_cost=moment_cost, gate_cost=gate_cost)
+
     def move_cost(self, op: cirq.GateOperation, **kwargs: object) -> rst.CostDict:
         return self._move_cost
-    
+
     def reset_channel_cost(self, op: cirq.GateOperation, **kwargs: object) -> rst.CostDict:
         """Cost to reset all data qubits in a block, not including syndrome extraction."""
         gate_cost: rst.GateCounts = {cirq.ResetChannel: len(self._code)}
         moment_cost: rst.GateCounts = {cirq.ResetChannel: 1}
         op_time = self.total_time(moment_cost_dict=moment_cost)
         return rst.CostDict(op_time=op_time, moment_cost=moment_cost, gate_cost=gate_cost)
-    
+
     @property
     def _rz_prep_cost(self) -> rst.CostDict:
         # Rzz-type gates on groups of qubits
@@ -214,7 +234,9 @@ class BicycleChainArchitecture(arch.Architecture):
         m = n // k
         partitions = 3
         tmr_cost = self._tmr_cost(m, k, partitions)
-        prep_plus_cost = rst.CostDict(op_time=0.0, gate_cost={cirq.PhasedXZGate: n}, moment_cost={cirq.PhasedXZGate: 1})
+        prep_plus_cost = rst.CostDict(
+            op_time=0.0, gate_cost={cirq.PhasedXZGate: n}, moment_cost={cirq.PhasedXZGate: 1}
+        )
         z_syndrome_extract_cost = self._z_syndrome_extract_cost
 
         costs = [
@@ -234,14 +256,16 @@ class BicycleChainArchitecture(arch.Architecture):
         )
 
         # Adjust for expected repetitions
-        gate_cost = {k: v*self.state_prep_repetition for k, v in gate_cost.items()}
-        moment_cost = {k: v*self.state_prep_repetition for k, v in moment_cost.items()}
-        op_time = self.total_time(moment_cost_dict=moment_cost)
-        return rst.CostDict(op_time=op_time, moment_cost=moment_cost, gate_cost=gate_cost)
+        scaled_gate_cost = {k: v * self.state_prep_repetition for k, v in gate_cost.items()}
+        scaled_moment_cost = {k: v * self.state_prep_repetition for k, v in moment_cost.items()}
+        op_time = self.total_time(moment_cost_dict=scaled_moment_cost)
+        return rst.CostDict(
+            op_time=op_time, moment_cost=scaled_moment_cost, gate_cost=scaled_gate_cost
+        )
 
     def rz_prep_cost(self, op: cirq.GateOperation, **kwargs: object) -> rst.CostDict:
         return self._rz_prep_cost
-    
+
     @property
     def __name__(self) -> str:
         return "BicycleChainSTAR"

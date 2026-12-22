@@ -88,6 +88,7 @@ def test_resource_correct() -> None:
     assert lsp.ResourceCorrection("T").resource == "T"
     assert repr(lsp.ResourceCorrection("T")) == "lsp.ResourceCorrection(T)"
 
+
 def test_rotated_code_patch() -> None:
     with pytest.raises(AssertionError, match="CodePatches must be odd distance"):
         lsp.RotatedCodePatch(4)
@@ -225,7 +226,7 @@ def test_endpoint_patch() -> None:
 
 def test_serialization() -> None:
     qubit_a, qubit_b = cirq.GridQubit(0, 0), cirq.GridQubit(0, 1)
-    qubit_c, qubit_d = cirq.GridQubit(1, 0), cirq.GridQubit(1, 1) 
+    qubit_c, qubit_d = cirq.GridQubit(1, 0), cirq.GridQubit(1, 1)
     factory_block = cirq.LineQubit.range(31)
     circuit = cirq.Circuit(
         [
@@ -317,25 +318,46 @@ def test_repr() -> None:
 
     block_of_ten = factory_block[:10]
     block_cnot = lsp.BlockCNOT(5).on(*block_of_ten)
-    assert repr(block_cnot) == "lsp.BlockCNOT(num_logical_qubits=5).on(cirq.LineQubit(0), cirq.LineQubit(1), cirq.LineQubit(2), cirq.LineQubit(3), cirq.LineQubit(4), cirq.LineQubit(5), cirq.LineQubit(6), cirq.LineQubit(7), cirq.LineQubit(8), cirq.LineQubit(9))"
+    assert (
+        repr(block_cnot)
+        == "lsp.BlockCNOT(num_logical_qubits=5).on(cirq.LineQubit(0), cirq.LineQubit(1), cirq.LineQubit(2), cirq.LineQubit(3), cirq.LineQubit(4), cirq.LineQubit(5), cirq.LineQubit(6), cirq.LineQubit(7), cirq.LineQubit(8), cirq.LineQubit(9))"
+    )
 
     block_h = lsp.BlockH(10).on(*block_of_ten)
-    assert repr(block_h) == "lsp.BlockH(num_logical_qubits=10).on(cirq.LineQubit(0), cirq.LineQubit(1), cirq.LineQubit(2), cirq.LineQubit(3), cirq.LineQubit(4), cirq.LineQubit(5), cirq.LineQubit(6), cirq.LineQubit(7), cirq.LineQubit(8), cirq.LineQubit(9))"
+    assert (
+        repr(block_h)
+        == "lsp.BlockH(num_logical_qubits=10).on(cirq.LineQubit(0), cirq.LineQubit(1), cirq.LineQubit(2), cirq.LineQubit(3), cirq.LineQubit(4), cirq.LineQubit(5), cirq.LineQubit(6), cirq.LineQubit(7), cirq.LineQubit(8), cirq.LineQubit(9))"
+    )
 
     block_s = lsp.BlockS(10).on(*block_of_ten)
-    assert repr(block_s) == "lsp.BlockS(num_logical_qubits=10).on(cirq.LineQubit(0), cirq.LineQubit(1), cirq.LineQubit(2), cirq.LineQubit(3), cirq.LineQubit(4), cirq.LineQubit(5), cirq.LineQubit(6), cirq.LineQubit(7), cirq.LineQubit(8), cirq.LineQubit(9))"
+    assert (
+        repr(block_s)
+        == "lsp.BlockS(num_logical_qubits=10).on(cirq.LineQubit(0), cirq.LineQubit(1), cirq.LineQubit(2), cirq.LineQubit(3), cirq.LineQubit(4), cirq.LineQubit(5), cirq.LineQubit(6), cirq.LineQubit(7), cirq.LineQubit(8), cirq.LineQubit(9))"
+    )
 
     block_se = lsp.BlockSyndromeExtract(10).on(*block_of_ten)
-    assert repr(block_se) == "lsp.BlockSyndromeExtract(num_logical_qubits=10).on(cirq.LineQubit(0), cirq.LineQubit(1), cirq.LineQubit(2), cirq.LineQubit(3), cirq.LineQubit(4), cirq.LineQubit(5), cirq.LineQubit(6), cirq.LineQubit(7), cirq.LineQubit(8), cirq.LineQubit(9))"
+    assert (
+        repr(block_se)
+        == "lsp.BlockSyndromeExtract(num_logical_qubits=10).on(cirq.LineQubit(0), cirq.LineQubit(1), cirq.LineQubit(2), cirq.LineQubit(3), cirq.LineQubit(4), cirq.LineQubit(5), cirq.LineQubit(6), cirq.LineQubit(7), cirq.LineQubit(8), cirq.LineQubit(9))"
+    )
 
     block_measure = lsp.BlockMeasure(10, basis="X").on(*block_of_ten)
-    assert repr(block_measure) == "lsp.BlockMeasure(num_logical_qubits=10, basis='X').on(cirq.LineQubit(0), cirq.LineQubit(1), cirq.LineQubit(2), cirq.LineQubit(3), cirq.LineQubit(4), cirq.LineQubit(5), cirq.LineQubit(6), cirq.LineQubit(7), cirq.LineQubit(8), cirq.LineQubit(9))"
+    assert (
+        repr(block_measure)
+        == "lsp.BlockMeasure(num_logical_qubits=10, basis='X').on(cirq.LineQubit(0), cirq.LineQubit(1), cirq.LineQubit(2), cirq.LineQubit(3), cirq.LineQubit(4), cirq.LineQubit(5), cirq.LineQubit(6), cirq.LineQubit(7), cirq.LineQubit(8), cirq.LineQubit(9))"
+    )
 
     block_reset = lsp.BlockReset(10).on(*block_of_ten)
-    assert repr(block_reset) == "lsp.BlockReset(num_logical_qubits=10).on(cirq.LineQubit(0), cirq.LineQubit(1), cirq.LineQubit(2), cirq.LineQubit(3), cirq.LineQubit(4), cirq.LineQubit(5), cirq.LineQubit(6), cirq.LineQubit(7), cirq.LineQubit(8), cirq.LineQubit(9))"
+    assert (
+        repr(block_reset)
+        == "lsp.BlockReset(num_logical_qubits=10).on(cirq.LineQubit(0), cirq.LineQubit(1), cirq.LineQubit(2), cirq.LineQubit(3), cirq.LineQubit(4), cirq.LineQubit(5), cirq.LineQubit(6), cirq.LineQubit(7), cirq.LineQubit(8), cirq.LineQubit(9))"
+    )
 
     block_rz_prep = lsp.BlockRzPrep(2, [0.1, 0.2]).on(qa, qb)
-    assert repr(block_rz_prep) == "lsp.BlockRzPrep(num_logical_qubits=2, thetas=(0.1, 0.2)).on(cirq.LineQubit(0), cirq.LineQubit(1))"
+    assert (
+        repr(block_rz_prep)
+        == "lsp.BlockRzPrep(num_logical_qubits=2, thetas=(0.1, 0.2)).on(cirq.LineQubit(0), cirq.LineQubit(1))"
+    )
 
 
 def test_patch_eq_and_hash() -> None:

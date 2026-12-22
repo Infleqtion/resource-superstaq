@@ -505,10 +505,7 @@ class BlockGate(cirq.Gate):
         return type(self).__name__
 
     def __repr__(self) -> str:
-        return (
-            f"lsp.{type(self).__name__}"
-            f"(num_logical_qubits={self.num_logical_qubits})"
-        )
+        return f"lsp.{type(self).__name__}(num_logical_qubits={self.num_logical_qubits})"
 
     def _json_dict_(self) -> dict[str, int | tuple[float, ...] | typing.Literal["X", "Z"]]:
         return {"num_logical_qubits": self.num_logical_qubits}
@@ -517,25 +514,34 @@ class BlockGate(cirq.Gate):
     def _json_namespace_(cls) -> str:
         return "lsp"
 
-    def _value_equality_values_(self) -> int | tuple[float, ...] | tuple[int, typing.Literal["X", "Z"]]:
+    def _value_equality_values_(
+        self,
+    ) -> int | tuple[float, ...] | tuple[int, typing.Literal["X", "Z"]]:
         return self.num_logical_qubits
+
 
 class BlockCNOT(BlockGate):
     """CNOT operation between two patches containing multiple logical qubits"""
+
     def _num_qubits_(self) -> int:
-        return 2*self.num_logical_qubits
+        return 2 * self.num_logical_qubits
+
 
 class BlockH(BlockGate):
     """H operation within a block of logical qubits"""
 
+
 class BlockS(BlockGate):
     """S operation within a block of logical qubits"""
+
 
 class BlockSyndromeExtract(BlockGate):
     """Syndrome Extraction operation with a block of logical qubits"""
 
+
 class BlockMeasure(BlockGate):
     """Measurement operation over multiple logical qubits in a QEC patch"""
+
     def __init__(
         self,
         num_logical_qubits: int,
@@ -545,25 +551,25 @@ class BlockMeasure(BlockGate):
             raise ValueError(f"Invalid measurement basis: {basis!r}")
         self.basis = basis
         super().__init__(num_logical_qubits)
-    
+
     def __str__(self) -> str:
         return f"BlockMeasure({self.num_logical_qubits}, {self.basis})"
+
     def _json_dict_(self) -> dict[str, int | tuple[float, ...] | typing.Literal["X", "Z"]]:
-        return {
-            "num_logical_qubits": self.num_logical_qubits,
-            "basis": self.basis
-        }
+        return {"num_logical_qubits": self.num_logical_qubits, "basis": self.basis}
+
     def __repr__(self) -> str:
         return (
-            f"lsp.BlockMeasure(num_logical_qubits={self.num_logical_qubits}, "
-            f"basis={self.basis!r})"
+            f"lsp.BlockMeasure(num_logical_qubits={self.num_logical_qubits}, basis={self.basis!r})"
         )
 
     def _value_equality_values_(self) -> tuple[int, typing.Literal["X", "Z"]]:
         return (self.num_logical_qubits, self.basis)
 
+
 class BlockReset(BlockGate):
     """Reset operation over multiple logical qubits in a QEC patch"""
+
 
 class BlockRzPrep(BlockGate):
     """Prepare a block of logical RZ states across a QEC patch."""
@@ -575,9 +581,7 @@ class BlockRzPrep(BlockGate):
     ) -> None:
         # TODO: Consider inferring num_logical_qubits over explicit description
         if len(thetas) != num_logical_qubits:
-            raise ValueError(
-                "Must have theta for every logical qubit in the patch"
-            )
+            raise ValueError("Must have theta for every logical qubit in the patch")
         self.thetas = tuple(thetas)
         super().__init__(num_logical_qubits=num_logical_qubits)
 
@@ -592,8 +596,7 @@ class BlockRzPrep(BlockGate):
 
     def __repr__(self) -> str:
         return (
-            f"lsp.BlockRzPrep(num_logical_qubits={self.num_logical_qubits}, "
-            f"thetas={self.thetas})"
+            f"lsp.BlockRzPrep(num_logical_qubits={self.num_logical_qubits}, thetas={self.thetas})"
         )
 
     def _value_equality_values_(self) -> tuple[float, ...]:
