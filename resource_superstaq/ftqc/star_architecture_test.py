@@ -1,0 +1,191 @@
+import pytest
+import qldpc
+import cirq
+import resource_superstaq.ftqc.lattice_surgery_primitives as lsp
+import cirq_superstaq as css
+import resource_superstaq.ftqc.star_architecture as star
+import typing
+
+from sympy.abc import x, y
+
+# I'll have to review this much more closely
+
+@pytest.fixture
+def bb_code() -> qldpc.codes.BBCode:
+    a = 1 + y**3 + x*y**2 + x*y**4
+    b = 1 + y**4 + x**3*y**5 + x**3*y**3
+
+    code = qldpc.codes.BBCode({x: 4, y: 7}, a, b)
+
+    assert len(code) == 56
+    assert code.dimension == 8
+
+    return code
+
+@pytest.fixture
+def bicycle_architecture(
+    bb_code: qldpc.codes.BBCode,
+) -> star.BicycleChainArchitecture:
+    return star.BicycleChainArchitecture(
+        code=bb_code,
+        syndrome_rounds=1,
+        state_prep_repetition=1,
+    )
+
+def test_expected_name(bicycle_architecture: star.BicycleChainArchitecture) -> None:
+    assert bicycle_architecture.__name__ == "BicycleChainSTAR"
+
+def test_bicycle_clifford_costs(
+    bicycle_architecture: star.BicycleChainArchitecture,
+) -> None:
+    arc = bicycle_architecture
+    qubits = cirq.LineQubit.range(16)
+
+    for gate in (lsp.BlockH(8), lsp.BlockS(8)):
+        op = gate.on(*qubits[:8])
+        assert arc.gate_cost(op) == {cirq.PhasedXZGate: 56}
+        assert arc.moment_cost(op) == {cirq.PhasedXZGate: 1}
+        assert arc.op_time(op) == pytest.approx(5.0)
+
+    op = lsp.BlockCNOT(8).on(*qubits)
+
+    assert arc.gate_cost(op) == {
+        cirq.CZ: 56,
+        cirq.PhasedXZGate: 112,
+        css.MovementGate: 2,
+    }
+
+    assert arc.moment_cost(op) == {
+        cirq.CZ: 1,
+        cirq.PhasedXZGate: 2,
+        css.MovementGate: 2,
+    }
+
+    assert arc.op_time(op) == pytest.approx(1010.27)
+
+
+def test_bicyle_syndrome_extract_cost(
+    bicycle_architecture: star.BicycleChainArchitecture,
+) -> None:
+    arc = bicycle_architecture
+    qubits = cirq.LineQubit.range(8)
+    op = lsp.BlockSyndromeExtract(8).on(*qubits)
+
+    assert arc.gate_cost(op) == {
+        cirq.PhasedXZGate: 952,
+        cirq.CZ: 448,
+        css.MovementGate: 8,
+        cirq.MeasurementGate: 56,
+        cirq.ResetChannel: 56,
+    }
+    assert arc.moment_cost(op) == {
+        cirq.PhasedXZGate: 18,
+        cirq.CZ: 8,
+        css.MovementGate: 8,
+        cirq.MeasurementGate: 1,
+        cirq.ResetChannel: 1,
+    }
+
+    assert arc.op_time(op) == pytest.approx(5492.16)
+
+def test_bicycle_permutation_cost(
+        bicycle_architecture: star.BicycleChainArchitecture
+) -> None:
+    arc = bicycle_architecture
+    qubits = cirq.LineQubit.range(4)
+    op = cirq.QubitPermutationGate([1, 2, 3, 0]).on(*qubits)
+
+    assert arc.gate_cost(op) == {css.MovementGate: 2}
+    assert arc.moment_cost(op) == {css.MovementGate: 2}
+    assert arc.op_time(op) == pytest.approx(1000.00)
+
+def test_bicycle_move_cost(
+    bicycle_architecture: star.BicycleChainArchitecture,
+) -> None:
+    arc = bicycle_architecture
+    qubits = cirq.LineQubit.range(4)
+    op = css.MovementGate({0: 1, 1:2, 2: 3, 3: 0}).on(*qubits)
+
+    assert arc.gate_cost(op) == {css.MovementGate: 1}
+    assert arc.moment_cost(op) == {css.MovementGate: 1}
+    assert arc.op_time(op) == pytest.approx(500.00)
+
+@pytest.mark.parametrize("basis", ("X", "Z"))
+def test_bicycle_measure_cost(
+    bicycle_architecture: star.BicycleChainArchitecture,
+    basis: typing.Literal["X", "Z"],
+) -> None:
+    arc = bicycle_architecture
+    qubits = cirq.LineQubit.range(4)
+    op = lsp.BlockMeasure(4, basis).on(*qubits)
+
+    expected_gate_cost = {cirq.MeasurementGate: 56}
+    expected_moment_cost = {cirq.MeasurementGate: 1}
+    expected_op_time = 1000.00
+    if basis == "X":
+        expected_gate_cost[cirq.PhasedXZGate] = 56
+        expected_moment_cost[cirq.PhasedXZGate] = 1
+        expected_op_time += 5.0
+
+    assert arc.gate_cost(op) == expected_gate_cost
+    assert arc.moment_cost(op) == expected_moment_cost
+    assert arc.op_time(op) == pytest.approx(expected_op_time)
+
+    bad_op = cirq.CNOT.on(*qubits[:2])
+    with pytest.raises(ValueError, match="not an instance of BlockMeasure"):
+        _ = arc.measure_cost(bad_op)
+
+def test_bicycle_reset_cost(
+    bicycle_architecture: star.BicycleChainArchitecture,
+) -> None:
+    arc = bicycle_architecture
+    qubits = cirq.LineQubit.range(4)
+    op = lsp.BlockReset(4).on(*qubits)
+
+    assert arc.gate_cost(op) == {cirq.ResetChannel: 56}
+    assert arc.moment_cost(op) == {cirq.ResetChannel: 1}
+    assert arc.op_time(op) == 400.00
+
+@pytest.mark.parametrize("repetitions", (1, 3))
+def test_rz_prep_cost(
+    bb_code: qldpc.codes.BBCode,
+    repetitions: int,
+) -> None:
+    arc = star.BicycleChainArchitecture(
+        code=bb_code,
+        syndrome_rounds=1,
+        state_prep_repetition=repetitions,
+    )
+
+    qubits = cirq.LineQubit.range(8)
+    op = lsp.BlockRzPrep(8, [0.1] * 8).on(*qubits)
+
+    expected_gate_cost = {
+        cirq.PhasedXZGate: 1608,
+        cirq.CZ: 736,
+        css.MovementGate: 16,
+        cirq.MeasurementGate: 84,
+        cirq.ResetChannel: 84,
+    }
+
+    expected_moment_cost = {
+        cirq.PhasedXZGate: 44,
+        cirq.CZ: 20,
+        css.MovementGate: 16,
+        cirq.MeasurementGate: 2,
+        cirq.ResetChannel: 2,
+    }
+
+    assert arc.gate_cost(op) == {
+        gate: count * repetitions
+        for gate, count in expected_gate_cost.items()
+    }
+
+    assert arc.moment_cost(op) == {
+        gate: count * repetitions
+        for gate, count in expected_moment_cost.items()
+    }
+
+    assert arc.op_time(op) == pytest.approx(
+        11025.4 * repetitions
+    )

@@ -1,5 +1,5 @@
-import architecture as arch
-import lattice_surgery_primitives as lsp
+import resource_superstaq.ftqc.architecture as arch
+import resource_superstaq.ftqc.lattice_surgery_primitives as lsp
 import qldpc
 import cirq
 import typing
@@ -94,6 +94,7 @@ class BicycleChainArchitecture(arch.Architecture):
         }
         op_time = self.total_time(moment_cost_dict=moment_cost)
         return rst.CostDict(op_time=op_time, gate_cost=gate_cost, moment_cost=moment_cost)
+    
     def syndrome_extract_cost(self, op: cirq.GateOperation, **kwargs: object) -> rst.CostDict:
         return self._syndrome_extract_cost
         
