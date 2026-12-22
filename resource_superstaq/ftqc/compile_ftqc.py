@@ -94,7 +94,7 @@ def route_lattice_cnot(
         p.element.patch_id: p
         for p in layout.placements.values()
         if isinstance(p.element, cpa.RotatedSurfaceCodePatch)
-        and (p.element.patch_id in (start, goal) or context.roles[p.element.patch_id] == 2)
+        and (p.element.patch_id in (start, goal) or context.roles[p.element.patch_id] == ctx.PatchRoles.ANCILLA)
     }
     up: dict[int, list[int]] = collections.defaultdict(list)
     down: dict[int, list[int]] = collections.defaultdict(list)
@@ -266,7 +266,7 @@ def _find_factories_simple(
     for pid, role in context.roles.items():
         if len(found_factories) == max_facts:
             break
-        if role == resource_id:
+        if role.value == resource_id:
             current_factory.append(pid)
         if len(current_factory) == num_qubits:
             found_factories.add(tuple(current_factory))
@@ -296,7 +296,7 @@ def _find_blocks_simple(
             continue
         if len(found_blocks) == max_blocks:
             continue
-        if role == resource_id:
+        if role.value == resource_id:
             current_block.append(pid)
         if len(current_block) == block_size:
             found_blocks.add(tuple(current_block))
@@ -381,7 +381,7 @@ def handle_idling(
     """Helper function for the compiler that handles idling. This way we can experiment with different kinds of idling or even turn it off entirely.
     This function is still a work in progress, but it is likely to take the form of various compiler passes.
     """
-    non_ancillas = {context.pid_to_qid[pid] for pid, rid in context.roles.items() if rid != 2}
+    non_ancillas = {context.pid_to_qid[pid] for pid, rid in context.roles.items() if rid != ctx.PatchRoles.ANCILLA}
 
     # Build circuit where Syndrome Extract is performed on Idling qubits that are not being acted upon
     # Split moments are treated separately because they can always get absorbed into the previous moment
@@ -414,7 +414,7 @@ def handle_idling(
 
 
 def add_zones_to_context(
-    context: ctx.Context, arc: arch.Architecture, layout: lyt.Layout
+    context: ctx.Context, arc: arch.SurfaceArchitecture, layout: lyt.Layout
 ) -> ctx.Context:
     """
     Add qids to the context to represent locations in the layout's zone.
@@ -431,8 +431,8 @@ def add_zones_to_context(
         next_pid = max(new_context.pid_to_qid) + 1
         pids = range(next_pid, next_pid + len(qids))
         update_qid_to_pid: dict[cirq.Qid, int] = {qid: pid for qid, pid in zip(qids, pids)}
-        update_pid_to_qid = {pid: qid for pid, qid in zip(pids, qids)}
-        update_roles = dict.fromkeys(pids, 6)
+        update_pid_to_qid: dict[int, cirq.Qid] = {pid: qid for pid, qid in zip(pids, qids)}
+        update_roles = dict.fromkeys(pids, ctx.PatchRoles.INTERACTION_ZONE)
         new_context.qid_to_pid.update(update_qid_to_pid)
         new_context.pid_to_qid.update(update_pid_to_qid)
         new_context.roles.update(update_roles)
@@ -443,7 +443,7 @@ def add_zones_to_context(
         pids = range(next_pid, next_pid + len(qids))
         update_qid_to_pid = {qid: pid for qid, pid in zip(qids, pids)}
         update_pid_to_qid = {pid: qid for pid, qid in zip(pids, qids)}
-        update_roles = dict.fromkeys(pids, 7)
+        update_roles = dict.fromkeys(pids, ctx.PatchRoles.MEASUREMENT_ZONE)
         new_context.qid_to_pid.update(update_qid_to_pid)
         new_context.pid_to_qid.update(update_pid_to_qid)
         new_context.roles.update(update_roles)
@@ -458,7 +458,7 @@ def post_op_syndrome_extraction(
     """For movement, it has been suggested that we just do syndrome extraction (for a single round) right after a logical operations."""
     # Allowing a little bit of flexibility on what we want to correct
     # Might even want to add Lattice Primitives, but there aren't many (any?) that are not implicitly corrected
-    ops_to_correct = [
+    ops_to_correct: list[cirq.Gate] = [
         cirq.CNOT,
         cirq.S,
         lsp.ResourceCorrection("T"),
@@ -558,10 +558,10 @@ def add_moves(
     tstart = time.time()
 
     interaction_cycle = itertools.cycle(
-        [context.pid_to_qid[pid] for pid, rid in context.roles.items() if rid == 6]
+        [context.pid_to_qid[pid] for pid, rid in context.roles.items() if rid == ctx.PatchRoles.INTERACTION_ZONE]
     )
     measurement_cycle = itertools.cycle(
-        [context.pid_to_qid[pid] for pid, rid in context.roles.items() if rid == 7]
+        [context.pid_to_qid[pid] for pid, rid in context.roles.items() if rid == ctx.PatchRoles.MEASUREMENT_ZONE]
     )
     ops_to_replace: list[GateKey] = [cirq.CNOT]
     if any(
@@ -595,6 +595,7 @@ def add_moves(
         else:
             move = css.MovementGate({0: 1})
             move_dg = css.MovementGate({1: 0})
+            op_sequence: list[cirq.Operation]
             if inplace_cnot and op.gate == cirq.CNOT:
                 ctrl, trgt = op.qubits
                 op_sequence = [move.on(ctrl, trgt), op, move_dg.on(ctrl, trgt)]
@@ -635,7 +636,7 @@ def ft_compile(
 
     # Prepare initial logical states
     # I would like to replace this with a dedicated gate, rather than SyndromeExtraction
-    logical_qubits = [context.pid_to_qid[pid] for pid, rid in context.roles.items() if rid == 1]
+    logical_qubits = [context.pid_to_qid[pid] for pid, rid in context.roles.items() if rid == ctx.PatchRoles.PROGRAM]
     rounds = arc.rounds
     state_prep = cirq.Circuit(lsp.SyndromeExtract(1, rounds).on_each(*logical_qubits))
     circuit = state_prep + circuit

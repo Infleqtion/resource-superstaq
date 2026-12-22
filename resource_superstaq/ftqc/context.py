@@ -11,6 +11,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+import enum
 import itertools
 from dataclasses import dataclass, field
 
@@ -18,6 +19,16 @@ import cirq
 
 import resource_superstaq.ftqc.codepatch as cpa
 import resource_superstaq.ftqc.layout as lyt
+
+class PatchRoles(enum.Enum):
+    UNASSIGNED = 0
+    PROGRAM = 1
+    ANCILLA = 2
+    S_FACTORY = 3
+    T_FACTORY = 4
+    CCZ_FACTORY = 5
+    INTERACTION_ZONE = 6
+    MEASUREMENT_ZONE = 7
 
 
 @dataclass(frozen=True)
@@ -42,9 +53,7 @@ class DynamicConfigs:
 
     qid_to_pid: dict[cirq.Qid, int]  # These do get mutated when zones get added...currently
     pid_to_qid: dict[int, cirq.Qid] = field(default_factory=dict)
-    roles: dict[int, int] = field(
-        default_factory=dict
-    )  # {1: program, 2: ancilla, 3: S, 4: T, 5: CCZ}
+    roles: dict[int, PatchRoles] = field(default_factory=dict)
     factories: dict[tuple[int, ...], int] = field(default_factory=dict)  # {factory: resource type}
     blocks: dict[tuple[int, ...], tuple[int, ...]] = field(default_factory=dict)  # {factory: block}
     # def __post_init__(self):
@@ -60,7 +69,7 @@ class Context:
     dynamic_configs: DynamicConfigs
 
     @property
-    def roles(self) -> dict[int, int]:
+    def roles(self) -> dict[int, PatchRoles]:
         return self.dynamic_configs.roles
 
     @property
@@ -164,27 +173,27 @@ def build_movement_context(
         raise ValueError(
             f"Patches in Layout ({patches_in_layout}) does not equal patches expected ({total_surface_code_patches})"
         )
-    qid_to_pid = {}
-    roles = {}
+    qid_to_pid: dict[cirq.Qid, int] = {}
+    roles: dict[int, PatchRoles] = {}
     counter = 0
     for qid in circuit.all_qubits():
         qid_to_pid[qid] = counter
-        roles[counter] = 1
+        roles[counter] = PatchRoles.PROGRAM
         counter += 1
     for idx in range(t_cultivation_factories):
         qid = cirq.NamedQubit(f"ct{idx}")
         qid_to_pid[qid] = counter
-        roles[counter] = 4
+        roles[counter] = PatchRoles.T_FACTORY
         counter += 1
     for idx in range(t_distillation_factories * 31):
         qid = cirq.NamedQubit(f"dt{idx}")
         qid_to_pid[qid] = counter
-        roles[counter] = 4
+        roles[counter] = PatchRoles.T_FACTORY
         counter += 1
     for idx in range(ccz_distillation_factories * 23):
         qid = cirq.NamedQubit(f"ccz{idx}")
         qid_to_pid[qid] = counter
-        roles[counter] = 5
+        roles[counter] = PatchRoles.CCZ_FACTORY
         counter += 1
     pid_to_qid = {pid: qid for qid, pid in qid_to_pid.items()}
     static_configs = StaticConfigs(
@@ -225,9 +234,10 @@ def build_column_context(
             if isinstance(p.element, cpa.RotatedSurfaceCodePatch)
         ]
     )
-    if patches_in_layout != expected_rows * expected_cols:
+    expected_patches = expected_rows * expected_cols
+    if patches_in_layout != expected_patches:
         raise ValueError(
-            f"Patches in Layout ({patches_in_layout}) does not equal patches expected ({expected_rows * expected_cols})"
+            f"Patches in Layout ({patches_in_layout}) does not equal patches expected ({expected_patches})"
         )
     expected_length = 2 * surface_code_distance - 1
 
@@ -243,24 +253,24 @@ def build_column_context(
         assert isinstance(patch, cpa.RotatedSurfaceCodePatch)
         return patch.patch_id
 
-    qid_to_pid = {}
-    roles = {}
+    qid_to_pid: dict[cirq.Qid, int] = {}
+    roles: dict[int, PatchRoles] = {}
     role_cycle = itertools.cycle(
         [
-            3,
-            2,
-            1,
-            2,
-            1,
-            2,
-            3,  # SAQAQAS
-            4,
-            2,
-            2,
-            2,
-            2,
-            2,
-            4,  # TAAAAAT
+            PatchRoles.S_FACTORY,  # SAQAQAS
+            PatchRoles.ANCILLA,
+            PatchRoles.PROGRAM,
+            PatchRoles.ANCILLA,
+            PatchRoles.PROGRAM,
+            PatchRoles.ANCILLA,
+            PatchRoles.S_FACTORY,
+            PatchRoles.T_FACTORY,  # TAAAAAT
+            PatchRoles.ANCILLA,
+            PatchRoles.ANCILLA,
+            PatchRoles.ANCILLA,
+            PatchRoles.ANCILLA,
+            PatchRoles.ANCILLA,
+            PatchRoles.T_FACTORY,
         ]
     )
     qid_iter = iter(circuit.all_qubits())
@@ -271,14 +281,14 @@ def build_column_context(
             role_index = next(role_cycle)
 
             roles[pid] = role_index
-            if role_index == 1:
+            if role_index == PatchRoles.PROGRAM:
                 try:
                     qid = next(qid_iter)
                 except StopIteration:  # Overwrite non-existent logical qubit
-                    qid = cirq.NamedQubit(f"{logical_row}-{logical_col}-{2}")
-                    roles[pid] = 2
+                    qid = cirq.NamedQubit(f"{logical_row}-{logical_col}-{PatchRoles.ANCILLA.value}")
+                    roles[pid] = PatchRoles.ANCILLA
             else:
-                qid = cirq.NamedQubit(f"{logical_row}-{logical_col}-{role_index}")
+                qid = cirq.NamedQubit(f"{logical_row}-{logical_col}-{role_index.value}")
             qid_to_pid[qid] = pid
     pid_to_qid = {pid: qid for qid, pid in qid_to_pid.items()}
     static_configs = StaticConfigs(

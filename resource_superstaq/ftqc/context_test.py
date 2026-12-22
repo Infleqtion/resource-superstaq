@@ -39,7 +39,7 @@ def test_bare_movement_context() -> None:
     circuit = cirq.Circuit(cirq.I.on_each(cirq.LineQubit.range(3)))
     layout = simplified_movement_layout(3, 0, 0, 0)
     context = ctx.build_movement_context(circuit, layout)
-    expected_roles = {0: 1, 1: 1, 2: 1}
+    expected_roles = {0: ctx.PatchRoles.PROGRAM, 1: ctx.PatchRoles.PROGRAM, 2: ctx.PatchRoles.PROGRAM}
 
     assert context.roles == expected_roles
     assert set(context.qid_to_pid) == set(cirq.LineQubit.range(3))
@@ -96,9 +96,9 @@ def test_movement_context_with_factories(t_cults: int, t_dists: int, ccz_dists: 
         t_distillation_factories=t_dists,
         ccz_distillation_factories=ccz_dists,
     )
-    assert sum(role == 1 for role in context.roles.values()) == 3
-    assert sum(role == 4 for role in context.roles.values()) == t_cults + 31 * t_dists
-    assert sum(role == 5 for role in context.roles.values()) == 23 * ccz_dists
+    assert sum(role == ctx.PatchRoles.PROGRAM for role in context.roles.values()) == 3
+    assert sum(role == ctx.PatchRoles.T_FACTORY for role in context.roles.values()) == t_cults + 31 * t_dists
+    assert sum(role == ctx.PatchRoles.CCZ_FACTORY for role in context.roles.values()) == 23 * ccz_dists
 
     assert context.distil_t == bool(t_dists)
     assert context.cult_t != bool(t_dists)
@@ -111,34 +111,34 @@ def test_column_context() -> None:
     layout = lyt.generate_column_layout(3, 3)
     context = ctx.build_column_context(circuit, layout, 3)
     expected_roles = {
-        0: 3,
-        1: 2,
-        2: 1,
-        3: 2,
-        4: 1,
-        5: 2,
-        6: 3,  # SAQAQAS
-        7: 4,
-        8: 2,
-        9: 2,
-        10: 2,
-        11: 2,
-        12: 2,
-        13: 4,  # TAAAAAT
-        14: 3,
-        15: 2,
-        16: 1,
-        17: 2,
-        18: 2,
-        19: 2,
-        20: 3,  # SAQAAAS
-        21: 4,
-        22: 2,
-        23: 2,
-        24: 2,
-        25: 2,
-        26: 2,
-        27: 4,  # TAAAAAT
+        0: ctx.PatchRoles.S_FACTORY,
+        1: ctx.PatchRoles.ANCILLA,
+        2: ctx.PatchRoles.PROGRAM,
+        3: ctx.PatchRoles.ANCILLA,
+        4: ctx.PatchRoles.PROGRAM,
+        5: ctx.PatchRoles.ANCILLA,
+        6: ctx.PatchRoles.S_FACTORY,  # SAQAQAS
+        7: ctx.PatchRoles.T_FACTORY,
+        8: ctx.PatchRoles.ANCILLA,
+        9: ctx.PatchRoles.ANCILLA,
+        10: ctx.PatchRoles.ANCILLA,
+        11: ctx.PatchRoles.ANCILLA,
+        12: ctx.PatchRoles.ANCILLA,
+        13: ctx.PatchRoles.T_FACTORY,  # TAAAAAT
+        14: ctx.PatchRoles.S_FACTORY,
+        15: ctx.PatchRoles.ANCILLA,
+        16: ctx.PatchRoles.PROGRAM,
+        17: ctx.PatchRoles.ANCILLA,
+        18: ctx.PatchRoles.ANCILLA,
+        19: ctx.PatchRoles.ANCILLA,
+        20: ctx.PatchRoles.S_FACTORY,  # SAQAAAS
+        21: ctx.PatchRoles.T_FACTORY,
+        22: ctx.PatchRoles.ANCILLA,
+        23: ctx.PatchRoles.ANCILLA,
+        24: ctx.PatchRoles.ANCILLA,
+        25: ctx.PatchRoles.ANCILLA,
+        26: ctx.PatchRoles.ANCILLA,
+        27: ctx.PatchRoles.T_FACTORY,  # TAAAAAT
     }
     assert context.roles == expected_roles
 
