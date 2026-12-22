@@ -134,8 +134,8 @@ def test_bicycle_measure_cost(
     basis: typing.Literal["X", "Z"],
 ) -> None:
     arc = bicycle_architecture
-    qubits = cirq.LineQubit.range(4)
-    op = lsp.BlockMeasure(4, basis).on(*qubits)
+    qubits = cirq.LineQubit.range(8)
+    op = lsp.BlockMeasure(8, basis).on(*qubits)
 
     expected_gate_cost: rst.GateCounts = {cirq.MeasurementGate: 56}
     expected_moment_cost: rst.GateCounts = {cirq.MeasurementGate: 1}
@@ -158,8 +158,8 @@ def test_bicycle_reset_cost(
     bicycle_architecture: star.BicycleChainArchitecture,
 ) -> None:
     arc = bicycle_architecture
-    qubits = cirq.LineQubit.range(4)
-    op = lsp.BlockReset(4).on(*qubits)
+    qubits = cirq.LineQubit.range(8)
+    op = lsp.BlockReset(8).on(*qubits)
 
     assert arc.gate_cost(op) == {cirq.ResetChannel: 56}
     assert arc.moment_cost(op) == {cirq.ResetChannel: 1}
@@ -205,3 +205,35 @@ def test_rz_prep_cost(
     }
 
     assert arc.op_time(op) == pytest.approx(11025.4 * repetitions)
+
+@pytest.mark.parametrize("rounds", (1, 3))
+def test_syndrome_round_scaling(
+    bb_code: qldpc.codes.BBCode,
+    rounds: int,
+) -> None:
+    arc = star.BicycleChainArchitecture(
+        code=bb_code,
+        syndrome_rounds=rounds,
+    )
+
+    op = lsp.BlockSyndromeExtract(8).on(
+        *cirq.LineQubit.range(8)
+    )
+
+    assert arc.gate_cost(op)[cirq.CZ] == 448 * rounds
+    assert arc.moment_cost(op)[cirq.CZ] == 8 * rounds
+    assert arc.op_time(op) == pytest.approx(5492.16 * rounds)
+
+def test_illegal_gate(
+    bicycle_architecture: star.BicycleChainArchitecture,
+) -> None:
+    op = cirq.rx(0.1).on(cirq.LineQubit(0))
+
+    with pytest.raises(ValueError, match="Gate not recognized"):
+        bicycle_architecture.gate_cost(op)
+
+    with pytest.raises(ValueError, match="Gate not recognized"):
+        bicycle_architecture.moment_cost(op)
+
+    with pytest.raises(ValueError, match="Gate not recognized"):
+        bicycle_architecture.op_time(op)
