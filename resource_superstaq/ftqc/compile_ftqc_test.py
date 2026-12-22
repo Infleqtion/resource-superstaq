@@ -21,7 +21,7 @@ import pytest
 
 import resource_superstaq.ftqc.architecture as arch
 import resource_superstaq.ftqc.compile_ftqc as comp
-import resource_superstaq.ftqc.lattice_surgery_primitives as lsp
+import resource_superstaq.ftqc.logical_code_primitives as lcp
 from resource_superstaq.ftqc.layout import (
     Column,
     Embedded,
@@ -141,9 +141,9 @@ def test_direct_substitution() -> None:
             cirq.Z.on(dummy_qubits[0]),
             cirq.MeasurementGate(1).on(dummy_qubits[0]),
             cirq.ResetChannel().on(dummy_qubits[0]),
-            lsp.Cultivate(pi / 4).on(dummy_qubits[0]),
-            lsp.SyndromeExtract(1, 1).on(dummy_qubits[0]),
-            lsp.ErrorCorrect(1).on(dummy_qubits[0]),
+            lcp.Cultivate(pi / 4).on(dummy_qubits[0]),
+            lcp.SyndromeExtract(1, 1).on(dummy_qubits[0]),
+            lcp.ErrorCorrect(1).on(dummy_qubits[0]),
         ]:
             replacement = comp._decompose_to_primitives(
                 circuit=cirq.Circuit(op_to_replace),
@@ -154,8 +154,8 @@ def test_direct_substitution() -> None:
 
     # Test primitives that are reserved for no movement
     for op_to_replace in [
-        lsp.Merge(2).on(*dummy_qubits[:2]),
-        lsp.Split([1, 1]).on(*dummy_qubits[:2]),
+        lcp.Merge(2).on(*dummy_qubits[:2]),
+        lcp.Split([1, 1]).on(*dummy_qubits[:2]),
     ]:
         replacement = comp._decompose_to_primitives(
             circuit=cirq.Circuit(op_to_replace),
@@ -168,7 +168,7 @@ def test_direct_substitution() -> None:
     for op_to_replace in [
         cirq.CNOT.on(*dummy_qubits[:2]),
         cirq.S.on(dummy_qubits[0]),
-        lsp.Distil("T").on(*cirq.LineQubit.range(31)),
+        lcp.Distil("T").on(*cirq.LineQubit.range(31)),
     ]:
         replacement = comp._decompose_to_primitives(
             circuit=cirq.Circuit(op_to_replace),
@@ -203,8 +203,8 @@ def test_replace_cirq_op_movement(bell_circuit: cirq.Circuit) -> None:
     )
     ops_flattened = list(cirq.flatten_to_ops(returned_ops))
     expected_types: list[GateKey] = [
-        lsp.Cultivate,
-        lsp.Cultivate,
+        lcp.Cultivate,
+        lcp.Cultivate,
         cirq.CNOT,
         cirq.MeasurementGate,
         cirq.ResetChannel,
@@ -225,8 +225,8 @@ def test_replace_cirq_op_lattice(op_type: cirq.Gate, bell_circuit: cirq.Circuit)
     expected_types: list[GateKey]
     if op_type == cirq.S:
         expected_types = [
-            lsp.Cultivate,
-            lsp.Cultivate,
+            lcp.Cultivate,
+            lcp.Cultivate,
             cirq.CNOT,
             cirq.MeasurementGate,
             cirq.ResetChannel,
@@ -234,15 +234,15 @@ def test_replace_cirq_op_lattice(op_type: cirq.Gate, bell_circuit: cirq.Circuit)
         ]
     elif op_type == cirq.T:
         expected_types = [
-            lsp.Cultivate,
-            lsp.Cultivate,
+            lcp.Cultivate,
+            lcp.Cultivate,
             cirq.CNOT,
             cirq.MeasurementGate,
             cirq.ResetChannel,
             cirq.S,
         ]
     elif op_type == cirq.CNOT:
-        expected_types = [lsp.Merge, lsp.Split, lsp.Merge, lsp.Split]
+        expected_types = [lcp.Merge, lcp.Split, lcp.Merge, lcp.Split]
     assert len(expected_types) == len(ops_flattened)
     for op, expected_type in zip(ops_flattened, expected_types):
         assert op in cirq.GateFamily(expected_type)
@@ -283,7 +283,7 @@ def test_different_rounds() -> None:
         for op in compiled_circuit.all_operations():
             op = arch._require_gate_operation(op)
             gate = op.gate
-            if isinstance(gate, lsp.SyndromeExtract):
+            if isinstance(gate, lcp.SyndromeExtract):
                 assert gate.rounds == k
 
 
@@ -313,7 +313,7 @@ def test_nondeterministic_compilation_T(random_circ2: cirq.Circuit) -> None:
         op2 = _require_gate_operation(op2)
         if op1.gate != op2.gate:
             assert isinstance(op1.gate, cirq.ZPowGate)
-            assert isinstance(op2.gate, lsp.ResourceCorrection)
+            assert isinstance(op2.gate, lcp.ResourceCorrection)
             assert op2.gate.resource == "T"
 
 
@@ -355,7 +355,7 @@ def test_nondeterministic_compilation_CCZ() -> None:
                         assert isinstance(op.gate, cirq.HPowGate)
                 for op in moments2[i].operations:
                     if relevant_op(op):
-                        assert isinstance(op.gate, lsp.ResourceCorrection)
+                        assert isinstance(op.gate, lcp.ResourceCorrection)
                         assert op.gate.resource == "CCZ"
 
         if not reached_correction:
@@ -540,8 +540,8 @@ def test_t_lattice(t_circuit: cirq.Circuit) -> None:
 def test_ssm_moves() -> None:
     a, b, c = cirq.GridQubit(0, 0), cirq.GridQubit(0, 1), cirq.GridQubit(1, 0)
     input_circuit = cirq.Circuit(
-        lsp.SyndromeExtract(1, 1).on_each(a, b),
-        lsp.Cultivate(pi / 4).on(c),
+        lcp.SyndromeExtract(1, 1).on_each(a, b),
+        lcp.Cultivate(pi / 4).on(c),
         cirq.CNOT.on(c, b),
         cirq.CNOT.on(a, b),
         cirq.MeasurementGate(1, key="").on(c),
@@ -552,8 +552,8 @@ def test_ssm_moves() -> None:
     interaction_qids = layout.zone_qubits(zone_type="interact")
     measurement_qids = layout.zone_qubits(zone_type="measure")
     expected_output_circuit = cirq.Circuit(
-        lsp.SyndromeExtract(1, 1).on_each(a, b),
-        lsp.Cultivate(pi / 4).on(c),
+        lcp.SyndromeExtract(1, 1).on_each(a, b),
+        lcp.Cultivate(pi / 4).on(c),
         css.MovementGate({0: 1}).on(c, interaction_qids[0]),
         css.MovementGate({0: 1}).on(b, interaction_qids[0]),
         cirq.CNOT.on(c, b),
@@ -579,8 +579,8 @@ def test_ssm_moves() -> None:
 def test_mzo_moves() -> None:
     a, b, c = cirq.GridQubit(0, 0), cirq.GridQubit(0, 1), cirq.GridQubit(1, 0)
     input_circuit = cirq.Circuit(
-        lsp.SyndromeExtract(1, 1).on_each(a, b),
-        lsp.Cultivate(pi / 4).on(c),
+        lcp.SyndromeExtract(1, 1).on_each(a, b),
+        lcp.Cultivate(pi / 4).on(c),
         cirq.CNOT.on(c, b),
         cirq.CNOT.on(a, b),
         cirq.MeasurementGate(1, key="").on(c),
@@ -592,8 +592,8 @@ def test_mzo_moves() -> None:
     measurement_qids = layout.zone_qubits(zone_type="measure")
 
     expected_output_circuit = cirq.Circuit(
-        lsp.SyndromeExtract(1, 1).on_each(a, b),
-        lsp.Cultivate(pi / 4).on(c),
+        lcp.SyndromeExtract(1, 1).on_each(a, b),
+        lcp.Cultivate(pi / 4).on(c),
         css.MovementGate({0: 1}).on(c, b),
         cirq.CNOT.on(c, b),
         css.MovementGate({1: 0}).on(c, b),
@@ -614,8 +614,8 @@ def test_mzo_moves() -> None:
 def test_hm_moves() -> None:
     a, b, c = cirq.GridQubit(0, 0), cirq.GridQubit(0, 1), cirq.GridQubit(1, 0)
     input_circuit = cirq.Circuit(
-        lsp.SyndromeExtract(1, 1).on_each(a, b),
-        lsp.Cultivate(pi / 4).on(c),
+        lcp.SyndromeExtract(1, 1).on_each(a, b),
+        lcp.Cultivate(pi / 4).on(c),
         cirq.CNOT.on(c, b),
         cirq.CNOT.on(a, b),
         cirq.MeasurementGate(1, key="").on(c),
@@ -627,8 +627,8 @@ def test_hm_moves() -> None:
         architecture="DSM",
     )
     expected_output_circuit = cirq.Circuit(
-        lsp.SyndromeExtract(1, 1).on_each(a, b),
-        lsp.Cultivate(pi / 4).on(c),
+        lcp.SyndromeExtract(1, 1).on_each(a, b),
+        lcp.Cultivate(pi / 4).on(c),
         css.MovementGate({0: 1}).on(c, b),
         cirq.CNOT.on(c, b),
         css.MovementGate({1: 0}).on(c, b),
@@ -660,8 +660,8 @@ def test_replace_cirq_op_distil_t(bell_circuit: cirq.Circuit) -> None:
         )
     )
     expected_types: list[GateKey] = [
-        lsp.Distil("T"),
-        lsp.Distil("T"),
+        lcp.Distil("T"),
+        lcp.Distil("T"),
         cirq.CNOT,
         cirq.MeasurementGate,
         cirq.ResetChannel,
@@ -686,7 +686,7 @@ def test_replace_cirq_op_distil_ccz(random_circ: cirq.Circuit) -> None:
     # We flatten them here to be explicit about the order the operations should be in
     ops_flattened = list(cirq.flatten_to_ops(returned_ops))
     expected_types: list[GateKey] = [
-        *([lsp.Distil("CCZ")] * 2),
+        *([lcp.Distil("CCZ")] * 2),
         *([cirq.CNOT] * 3),
         *([cirq.MeasurementGate] * 3),
         *([cirq.ResetChannel] * 3),
@@ -713,7 +713,7 @@ def test_different_rounds_distil() -> None:
         )
         compiled_circuit = comp.ft_compile(layout=layout, arc=architecture)
         for op in compiled_circuit.all_operations():
-            if isinstance(op.gate, lsp.SyndromeExtract):
+            if isinstance(op.gate, lcp.SyndromeExtract):
                 assert op.gate.rounds == k
 
 

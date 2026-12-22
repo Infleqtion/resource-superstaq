@@ -28,7 +28,7 @@ import qldpc
 
 import resource_superstaq as rss
 import resource_superstaq.ftqc.codepatch as codepatch
-import resource_superstaq.ftqc.lattice_surgery_primitives as lsp
+import resource_superstaq.ftqc.logical_code_primitives as lcp
 from resource_superstaq.ftqc.distil import precompute_distil_cost
 from resource_superstaq.ftqc.layout import MovementDistillery, MovementLayout
 from resource_superstaq.ftqc.stim_functions import cultivate
@@ -67,9 +67,9 @@ def _merge_cost(
     buffers = k - 1
     intermediates = k - 2
 
-    end_patch = lsp.EndpointPatch(d=d, smooth=smooth)
-    buff_patch = lsp.BufferCodePatch(d=d, smooth=smooth)
-    inter_patch = lsp.IntermediatePatch(d=d, smooth=smooth)
+    end_patch = lcp.EndpointPatch(d=d, smooth=smooth)
+    buff_patch = lcp.BufferCodePatch(d=d, smooth=smooth)
+    inter_patch = lcp.IntermediatePatch(d=d, smooth=smooth)
 
     full_z_stabs = (
         endpoints * end_patch.num_z_stabs(full=True)
@@ -518,7 +518,7 @@ class SurfaceArchitecture(Architecture):
         return CostDict(op_time=op_time, moment_cost=moment_cost, gate_cost=gate_cost)
 
     def cultivate_cost(self, op: cirq.GateOperation, **kwargs: object) -> CostDict:
-        assert isinstance(op.gate, lsp.Cultivate)
+        assert isinstance(op.gate, lcp.Cultivate)
         theta = op.gate.theta
         if np.isclose(theta, np.pi / 2):
             return self._cultivate_y_cost
@@ -531,9 +531,9 @@ class SurfaceArchitecture(Architecture):
         super().__post_init__()
         self.op_cost.update(
             {
-                lsp.Cultivate: self.cultivate_cost,
-                lsp.SyndromeExtract: self.syndrome_extract_cost,
-                lsp.ErrorCorrect: self.error_correct_cost,
+                lcp.Cultivate: self.cultivate_cost,
+                lcp.SyndromeExtract: self.syndrome_extract_cost,
+                lcp.ErrorCorrect: self.error_correct_cost,
             }
         )
 
@@ -572,11 +572,11 @@ class DefaultLattice(SurfaceArchitecture):
             fold_cultiv=False,
         )
         self._primitives = cirq.Gateset(
-            lsp.Merge,
-            lsp.Split,
-            lsp.Cultivate,
-            lsp.ErrorCorrect,
-            lsp.SyndromeExtract,
+            lcp.Merge,
+            lcp.Split,
+            lcp.Cultivate,
+            lcp.ErrorCorrect,
+            lcp.SyndromeExtract,
             cirq.I,
             cirq.H,
             cirq.X,
@@ -589,7 +589,7 @@ class DefaultLattice(SurfaceArchitecture):
         self.__post_init__()
 
     def split_cost(self, op: cirq.GateOperation, **kwargs: object) -> CostDict:
-        assert isinstance(op.gate, lsp.Split)
+        assert isinstance(op.gate, lcp.Split)
         smooth = op.gate.smooth
         cached_cost = _split_cost(smooth, self.d)
         cost_dict = CostDict(
@@ -602,7 +602,7 @@ class DefaultLattice(SurfaceArchitecture):
         return cost_dict
 
     def merge_cost(self, op: cirq.GateOperation, **kwargs: object) -> CostDict:
-        assert isinstance(op.gate, lsp.Merge)
+        assert isinstance(op.gate, lcp.Merge)
         k = op.gate.num_qubits()
         cached_cost = _merge_cost(self.d, k, op.gate.smooth)
         cost = CostDict(
@@ -665,8 +665,8 @@ class DefaultLattice(SurfaceArchitecture):
 
     def __post_init__(self) -> None:
         super().__post_init__()
-        self.op_cost[lsp.Merge] = self.merge_cost
-        self.op_cost[lsp.Split] = self.split_cost
+        self.op_cost[lcp.Merge] = self.merge_cost
+        self.op_cost[lcp.Split] = self.split_cost
 
     @property
     def __name__(self) -> str:
@@ -701,12 +701,12 @@ class DefaultMovement(SurfaceArchitecture):
         )
         self.distillation_repetition = distillation_repetition
         self._primitives = cirq.Gateset(
-            lsp.Cultivate,
-            lsp.Distil,
-            lsp.SyndromeExtract,
-            lsp.ErrorCorrect,
+            lcp.Cultivate,
+            lcp.Distil,
+            lcp.SyndromeExtract,
+            lcp.ErrorCorrect,
             css.MovementGate,
-            lsp.ResourceCorrection,
+            lcp.ResourceCorrection,
             cirq.CNOT,
             cirq.S,
             cirq.I,
@@ -766,7 +766,7 @@ class DefaultMovement(SurfaceArchitecture):
         return CostDict(op_time=op_time, moment_cost=moment_cost, gate_cost=gate_cost)
 
     def correction_cost(self, op: cirq.GateOperation, **kwargs: object) -> CostDict:
-        if not isinstance(op.gate, lsp.ResourceCorrection):
+        if not isinstance(op.gate, lcp.ResourceCorrection):
             raise TypeError("Operation is not an instance of ResourceCorrection")
         return self._correction_cost(op.gate._resource)
 
@@ -798,7 +798,7 @@ class DefaultMovement(SurfaceArchitecture):
             cnot_gate_cost = collections.Counter(self._cnot_cost.gate_cost)
             qubit = cirq.LineQubit(0)
             se_costs_dict = self.syndrome_extract_cost(
-                lsp.SyndromeExtract(num_qubits=1, rounds=self.rounds).on(qubit)
+                lcp.SyndromeExtract(num_qubits=1, rounds=self.rounds).on(qubit)
             )
             se_gate_cost = se_costs_dict.gate_cost
             overall_gate_cost: collections.Counter[GateKey] = collections.Counter()
@@ -846,7 +846,7 @@ class DefaultMovement(SurfaceArchitecture):
         It looks like one Syndrome Extraction round with some CNOT gates across the main diagonal, as well as some physical S/Sdg gates.
         """
         # precompute syndrome extraction cost
-        se_cost = self.syndrome_extract_cost(lsp.SyndromeExtract(1, 1).on(cirq.GridQubit(0, 0)))
+        se_cost = self.syndrome_extract_cost(lcp.SyndromeExtract(1, 1).on(cirq.GridQubit(0, 0)))
         # Add the half-cycle fold to the Syndrome Extract gate cost
         gates_from_syndrome = se_cost.gate_cost
         gates_from_middle_fold: GateCounts = {
@@ -958,7 +958,7 @@ class DefaultMovement(SurfaceArchitecture):
     def distil_cost(
         self, op: cirq.GateOperation, layout: MovementDistillery, **kwargs: object
     ) -> CostDict:
-        if not isinstance(op.gate, lsp.Distil):
+        if not isinstance(op.gate, lcp.Distil):
             raise TypeError("Operation is not an instance of Distil")
         if not isinstance(layout, MovementDistillery):
             raise TypeError("layout must be a MovementDistillery for distil_cost().")
@@ -981,8 +981,8 @@ class DefaultMovement(SurfaceArchitecture):
         self.op_cost[type(cirq.CNOT)] = self.cnot_cost
         self.op_cost[type(cirq.S)] = self.s_cost
         self.op_cost[css.MovementGate] = self.move_cost
-        self.op_cost[lsp.Distil] = self.distil_cost
-        self.op_cost[lsp.ResourceCorrection] = self.correction_cost
+        self.op_cost[lcp.Distil] = self.distil_cost
+        self.op_cost[lcp.ResourceCorrection] = self.correction_cost
 
     @property
     def __name__(self) -> str:
@@ -1160,11 +1160,11 @@ class Superconductor(DefaultLattice):
             syndrome_rounds=syndrome_rounds,
         )
         self._primitives: cirq.Gateset = cirq.Gateset(
-            lsp.Merge,
-            lsp.Split,
-            lsp.Cultivate,
-            lsp.ErrorCorrect,
-            lsp.SyndromeExtract,
+            lcp.Merge,
+            lcp.Split,
+            lcp.Cultivate,
+            lcp.ErrorCorrect,
+            lcp.SyndromeExtract,
             cirq.I,
             cirq.H,
             cirq.X,
