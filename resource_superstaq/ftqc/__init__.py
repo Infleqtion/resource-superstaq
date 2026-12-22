@@ -61,6 +61,7 @@ from resource_superstaq.ftqc.layout import (
     Layout,
     MovementLayout,
 )
+from resource_superstaq.ftqc.star_architecture import BicycleChainArchitecture
 from resource_superstaq.ftqc.stim_functions import (
     STR2GATE,
     count_stim_resources,
@@ -71,6 +72,7 @@ from resource_superstaq.ftqc.stim_functions import (
 __all__ = [
     "Architecture",
     "SurfaceArchitecture",
+    "BicycleChainArchitecture",
     "BufferCodePatch",
     "CSSCodePatch",
     "CodePatch",

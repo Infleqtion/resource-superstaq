@@ -19,11 +19,11 @@ import pytest
 import qldpc
 import sympy
 
+import resource_superstaq.ftqc.estimate as est
 import resource_superstaq.ftqc.lattice_surgery_primitives as lsp
+import resource_superstaq.ftqc.layout as lyt
 import resource_superstaq.ftqc.star_architecture as star
 import resource_superstaq.typing as rst
-
-# I'll have to review this much more closely
 
 
 @pytest.fixture
@@ -81,7 +81,7 @@ def test_bicycle_clifford_costs(
     assert arc.op_time(op) == pytest.approx(1010.27)
 
 
-def test_bicyle_syndrome_extract_cost(
+def test_bicycle_syndrome_extract_cost(
     bicycle_architecture: star.BicycleChainArchitecture,
 ) -> None:
     arc = bicycle_architecture
@@ -206,6 +206,7 @@ def test_rz_prep_cost(
 
     assert arc.op_time(op) == pytest.approx(11025.4 * repetitions)
 
+
 @pytest.mark.parametrize("rounds", (1, 3))
 def test_syndrome_round_scaling(
     bb_code: qldpc.codes.BBCode,
@@ -216,13 +217,12 @@ def test_syndrome_round_scaling(
         syndrome_rounds=rounds,
     )
 
-    op = lsp.BlockSyndromeExtract(8).on(
-        *cirq.LineQubit.range(8)
-    )
+    op = lsp.BlockSyndromeExtract(8).on(*cirq.LineQubit.range(8))
 
     assert arc.gate_cost(op)[cirq.CZ] == 448 * rounds
     assert arc.moment_cost(op)[cirq.CZ] == 8 * rounds
     assert arc.op_time(op) == pytest.approx(5492.16 * rounds)
+
 
 def test_illegal_gate(
     bicycle_architecture: star.BicycleChainArchitecture,
@@ -237,3 +237,68 @@ def test_illegal_gate(
 
     with pytest.raises(ValueError, match="Gate not recognized"):
         bicycle_architecture.op_time(op)
+
+
+def test_bicycle_primitive_circuit(
+    bicycle_architecture: star.BicycleChainArchitecture,
+) -> None:
+    arc = bicycle_architecture
+    qubits = cirq.LineQubit.range(16)
+    block_a = qubits[:8]
+    block_b = qubits[8:]
+
+    circuit = cirq.Circuit(
+        lsp.BlockH(8).on(*block_a),
+        lsp.BlockCNOT(8).on(*qubits),
+        lsp.BlockSyndromeExtract(8).on(*block_b),
+        lsp.BlockMeasure(8, "X").on(*block_b),
+    )
+
+    assert arc.primitives.validate(circuit)
+
+    total_time = sum(arc.op_time(op) for op in circuit.all_operations())
+
+    assert total_time == pytest.approx(7512.43)
+
+
+def test_bicycle_resource_estimator(
+    bicycle_architecture: star.BicycleChainArchitecture,
+) -> None:
+    estimator = est.ResourceEstimator(bicycle_architecture)
+
+    qubits = cirq.LineQubit.range(16)
+    block_a = qubits[:8]
+    block_b = qubits[8:]
+
+    circuit = cirq.Circuit(
+        lsp.BlockH(8).on(*block_a),
+        lsp.BlockS(8).on(*block_b),
+        lsp.BlockCNOT(8).on(*qubits),
+        lsp.BlockSyndromeExtract(8).on(*block_b),
+        lsp.BlockMeasure(8, "X").on(*block_b),
+    )
+
+    # This Layout is really just a dummy
+    layout = lyt.Column(input_circuit=circuit)
+
+    estimator.validate_circuit_ops(circuit)
+
+    assert estimator.serial_circuit_cost(circuit, layout) == {
+        cirq.PhasedXZGate: 1232,
+        cirq.CZ: 504,
+        css.MovementGate: 10,
+        cirq.MeasurementGate: 112,
+        cirq.ResetChannel: 56,
+    }
+
+    assert estimator.serial_circuit_time(circuit, layout) == pytest.approx(7517.43)
+
+    assert estimator.parallel_circuit_time(circuit, layout) == pytest.approx(7512.43)
+
+    assert estimator.parallel_circuit_cost(circuit, layout) == {
+        cirq.PhasedXZGate: 22,
+        cirq.CZ: 9,
+        css.MovementGate: 10,
+        cirq.MeasurementGate: 2,
+        cirq.ResetChannel: 1,
+    }

@@ -25,13 +25,17 @@ import resource_superstaq.typing as rst
 
 
 class BicycleChainArchitecture(arch.Architecture):
-    ## Current assumptions, simplifications, etc
-    # No careful movement is currently happening. I would like to wait for putting together the new layout class
-    # All moves of ANY type cost the same amount of time
-    # The repetition rate of preparing a state in the logical X-basis is an input parameter, like cultivation repetition
-    # but it would be nice to have it derivable from a model
-    # For logical CNOT, I assume you have to do a single move within the entangling zone to line up qubits
-    # I wrote this `BlockGate` thing to capture my assumption that the compiler above would be responsible for handling the distinction between logical qubits and code patches
+    """Bicycle Chain Architecture based on https://arxiv.org/pdf/2606.25011.
+    This model does not currently account for physical move sequences within an atom array.
+    It merely assumes that all moves take the same amount of time.
+        - Moves to and from zones take one unit
+        - Cyclic shifts (QubitPermutationGate) take two moves
+        - CNOT takes one move (within the entangling zone)
+        - Syndrome Extraction takes eight moves
+    The outer RUS component of RZ injection is assumed to be handled already.
+    The inner RUS proceedure follows a user-specified number of repetitions.
+    """
+
     def __init__(
         self,
         code: qldpc.codes.quantum.BBCode,
@@ -213,6 +217,7 @@ class BicycleChainArchitecture(arch.Architecture):
         return rst.CostDict(op_time=op_time, moment_cost=moment_cost, gate_cost=gate_cost)
 
     def move_cost(self, op: cirq.GateOperation, **kwargs: object) -> rst.CostDict:
+        """Cost to move in/out of a zone, assumed to be handled higher in stack"""
         return self._move_cost
 
     def reset_channel_cost(self, op: cirq.GateOperation, **kwargs: object) -> rst.CostDict:
@@ -224,11 +229,7 @@ class BicycleChainArchitecture(arch.Architecture):
 
     @property
     def _rz_prep_cost(self) -> rst.CostDict:
-        # Rzz-type gates on groups of qubits
-        # Assuming no further moves are needed
-        # TODO: Figure if Resets need to be added
-
-        syndrome_exctraction_cost = self._syndrome_extract_cost
+        syndrome_extraction_cost = self._syndrome_extract_cost
         n = len(self._code)
         k = self._code.dimension
         m = n // k
@@ -243,7 +244,7 @@ class BicycleChainArchitecture(arch.Architecture):
             prep_plus_cost,
             z_syndrome_extract_cost,
             tmr_cost,
-            syndrome_exctraction_cost,
+            syndrome_extraction_cost,
         ]
 
         gate_cost = sum(
@@ -264,6 +265,10 @@ class BicycleChainArchitecture(arch.Architecture):
         )
 
     def rz_prep_cost(self, op: cirq.GateOperation, **kwargs: object) -> rst.CostDict:
+        """Cost to prepare an Rz state where each logical qubit gets a unique angle.
+        Assumes the angle doubling injection loop is handled outside.
+        Assumes a user-specified repetition rate for the interal state preparation loop.
+        """
         return self._rz_prep_cost
 
     @property

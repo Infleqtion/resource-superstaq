@@ -486,9 +486,6 @@ class EndpointPatch(RotatedCodePatch):
         )
 
 
-## Block gates for k > 1 QEC codes  ##
-
-
 @cirq.value_equality(distinct_child_types=True)
 class BlockGate(cirq.Gate):
     """Base class for block-level logical operations."""
@@ -521,26 +518,26 @@ class BlockGate(cirq.Gate):
 
 
 class BlockCNOT(BlockGate):
-    """CNOT operation between two patches containing multiple logical qubits"""
+    """CNOT operation between two blocks containing multiple logical qubits."""
 
     def _num_qubits_(self) -> int:
         return 2 * self.num_logical_qubits
 
 
 class BlockH(BlockGate):
-    """H operation within a block of logical qubits"""
+    """H operation within a block of logical qubits."""
 
 
 class BlockS(BlockGate):
-    """S operation within a block of logical qubits"""
+    """S operation within a block of logical qubits."""
 
 
 class BlockSyndromeExtract(BlockGate):
-    """Syndrome Extraction operation with a block of logical qubits"""
+    """Syndrome Extraction operation on a block of logical qubits."""
 
 
 class BlockMeasure(BlockGate):
-    """Measurement operation over multiple logical qubits in a QEC patch"""
+    """Measurement operation on a block of logical qubits."""
 
     def __init__(
         self,
@@ -568,11 +565,13 @@ class BlockMeasure(BlockGate):
 
 
 class BlockReset(BlockGate):
-    """Reset operation over multiple logical qubits in a QEC patch"""
+    """Reset operation on a block of logical qubits."""
 
 
 class BlockRzPrep(BlockGate):
-    """Prepare a block of logical RZ states across a QEC patch."""
+    """Prepare product of Rz states on a block of logical qubits.
+    Each angle supplied is unique to a specific logical qubit.
+    """
 
     def __init__(
         self,
