@@ -9,114 +9,6 @@ import collections
 import math
 
 
-
-@cirq.value_equality(distinct_child_types=True)
-class BlockGate(cirq.Gate):
-    """Base class for block-level logical operations."""
-
-    def __init__(self, num_logical_qubits: int) -> None:
-        if num_logical_qubits < 1:
-            raise ValueError("Block size must be positive.")
-        self.num_logical_qubits = num_logical_qubits
-
-    def _num_qubits_(self) -> int:
-        return self.num_logical_qubits
-
-    def __str__(self) -> str:
-        return type(self).__name__
-
-    def __repr__(self) -> str:
-        return (
-            f"lsp.{type(self).__name__}"
-            f"(num_logical_qubits={self.num_logical_qubits})"
-        )
-
-    # TODO: fixing the typing on this will probably be annoying
-    # Maybe just hashable?
-    def _json_dict_(self) -> dict[str, int | tuple[float, ...] | typing.Literal["X", "Z"]]:
-        return {"num_logical_qubits": self.num_logical_qubits}
-
-    @classmethod
-    def _json_namespace_(cls) -> str:
-        return "lsp"
-
-    def _value_equality_values_(self) -> int | tuple[float, ...] | tuple[int, typing.Literal["X", "Z"]]:
-        return self.num_logical_qubits
-
-class BlockCNOT(BlockGate):
-    """CNOT operation between two patches containing multiple logical qubits"""
-    def _num_qubits_(self) -> int:
-        return 2*self.num_logical_qubits
-
-class BlockH(BlockGate):
-    """H operation within a block of logical qubits"""
-
-class BlockS(BlockGate):
-    """S operation within a block of logical qubits"""
-
-class BlockSyndromeExtract(BlockGate):
-    """Syndrome Extraction operation with a block of logical qubits"""
-
-class BlockMeasure(BlockGate):
-    """Measurement operation over multiple logical qubits in a QEC patch"""
-    def __init__(self, num_logical_qubits, basis: typing.Literal["X", "Z"] = "Z"):
-        self.basis = basis
-        super().__init__(num_logical_qubits)
-
-    def __str__(self):
-        return f"BlockMeasure({self.num_logical_qubits}, {self.basis})"
-    def _json_dict_(self) -> dict[str, int | tuple[float, ...] | typing.Literal["X", "Z"]]:
-        return {
-            "num_logical_qubits": self.num_logical_qubits,
-            "basis": self.basis
-        }
-    def __repr__(self) -> str:
-        return (
-            f"lsp.BlockMeasure(num_logical_qubits={self.num_logical_qubits}, "
-            f"basis={self.basis!r})"
-        )
-
-    def _value_equality_values_(self) -> tuple[int, typing.Literal["X", "Z"]]:
-        return (self.num_logical_qubits, self.basis)
-
-class BlockReset(BlockGate):
-    """Reset operation over multiple logical qubits in a QEC patch"""
-
-class BlockRzPrep(BlockGate):
-    """Prepare a block of logical RZ states across a QEC patch."""
-
-    def __init__(
-        self,
-        num_logical_qubits: int,
-        thetas: typing.Sequence[float],
-    ) -> None:
-        # TODO: Consider inferring num_logical_qubits over explicit description
-        if len(thetas) != num_logical_qubits:
-            raise ValueError(
-                "Must have theta for every logical qubit in the patch"
-            )
-        self.thetas = tuple(thetas)
-        super().__init__(num_logical_qubits=num_logical_qubits)
-
-    def __str__(self) -> str:
-        return f"BlockRzPrep({self.num_logical_qubits}, {self.thetas})"
-
-    def _json_dict_(self) -> dict[str, int | tuple[float, ...] | typing.Literal["X", "Z"]]:
-        return {
-            "thetas": self.thetas,
-            "num_logical_qubits": self.num_logical_qubits,
-        }
-
-    def __repr__(self) -> str:
-        return (
-            f"lsp.BlockRzPrep(thetas={self.thetas}, "
-            f"num_logical_qubits={self.num_logical_qubits})"
-        )
-
-    def _value_equality_values_(self) -> tuple[float, ...]:
-        return self.thetas
-
-
 class BicycleChainArchitecture(arch.Architecture):
     ## Current assumptions, simplifications, etc
     # No careful movement is currently happening. I would like to wait for putting together the new layout class
@@ -135,13 +27,13 @@ class BicycleChainArchitecture(arch.Architecture):
         self.state_prep_repetition = state_prep_repetition
         super().__init__(code, distance_to_use=6)
         self._primitives = cirq.Gateset(
-            BlockCNOT,
-            BlockH,
-            BlockS,
-            BlockSyndromeExtract,
-            BlockRzPrep,
-            BlockMeasure,
-            BlockReset,
+            lsp.BlockCNOT,
+            lsp.BlockH,
+            lsp.BlockS,
+            lsp.BlockSyndromeExtract,
+            lsp.BlockRzPrep,
+            lsp.BlockMeasure,
+            lsp.BlockReset,
             cirq.QubitPermutationGate,  # captures logical repermutation
             css.MovementGate,
         )
@@ -149,13 +41,13 @@ class BicycleChainArchitecture(arch.Architecture):
 
     def __post_init__(self) -> None:
         self.op_cost = {
-            BlockCNOT: self.cnot_cost,
-            BlockH: self.h_cost,
-            BlockS: self.s_cost,
-            BlockSyndromeExtract: self.syndrome_extract_cost,
-            BlockRzPrep: self.rz_prep_cost,
-            BlockMeasure: self.measure_cost,
-            BlockReset: self.reset_channel_cost,
+            lsp.BlockCNOT: self.cnot_cost,
+            lsp.BlockH: self.h_cost,
+            lsp.BlockS: self.s_cost,
+            lsp.BlockSyndromeExtract: self.syndrome_extract_cost,
+            lsp.BlockRzPrep: self.rz_prep_cost,
+            lsp.BlockMeasure: self.measure_cost,
+            lsp.BlockReset: self.reset_channel_cost,
             cirq.QubitPermutationGate: self.permutation_cost,
             css.MovementGate: self.move_cost,
         }
@@ -259,7 +151,7 @@ class BicycleChainArchitecture(arch.Architecture):
         return rst.CostDict(op_time=op_time, moment_cost=moment_cost, gate_cost=gate_cost)
     
     def measure_cost(self, op: cirq.GateOperation, **kwargs: object) -> rst.CostDict:
-        if not isinstance(op.gate, BlockMeasure):
+        if not isinstance(op.gate, lsp.BlockMeasure):
             raise ValueError("Operation is not an instance of BlockMeasure")
         return self._measure_cost(op.gate.basis)
     
