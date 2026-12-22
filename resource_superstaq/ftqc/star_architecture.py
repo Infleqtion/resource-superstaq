@@ -79,7 +79,7 @@ class BicycleChainArchitecture(arch.Architecture):
             lsp.BlockS: self.s_cost,
             lsp.BlockSyndromeExtract: self.syndrome_extract_cost,
             lsp.BlockRzPrep: self.rz_prep_cost,
-            lsp.BlockMeasure: self.measure_cost,
+            lsp.BlockMeasure: self.block_measure_cost,
             lsp.BlockReset: self.reset_channel_cost,
             cirq.QubitPermutationGate: self.permutation_cost,
             css.MovementGate: self.move_cost,
@@ -185,7 +185,7 @@ class BicycleChainArchitecture(arch.Architecture):
         op_time = self.total_time(moment_cost_dict=moment_cost)
         return rst.CostDict(op_time=op_time, moment_cost=moment_cost, gate_cost=gate_cost)
 
-    def measure_cost(self, op: cirq.GateOperation, **kwargs: object) -> rst.CostDict:
+    def block_measure_cost(self, op: cirq.GateOperation, **kwargs: object) -> rst.CostDict:
         if not isinstance(op.gate, lsp.BlockMeasure):
             raise TypeError("Operation is not an instance of BlockMeasure")
         return self._block_measure_cost(op.gate.basis)

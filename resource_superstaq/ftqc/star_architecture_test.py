@@ -129,7 +129,7 @@ def test_bicycle_move_cost(
 
 
 @pytest.mark.parametrize("basis", ("X", "Z"))
-def test_bicycle_measure_cost(
+def test_bicycle_block_measure_cost(
     bicycle_architecture: star.BicycleChainArchitecture,
     basis: typing.Literal["X", "Z"],
 ) -> None:
@@ -151,7 +151,7 @@ def test_bicycle_measure_cost(
 
     bad_op = cirq.CNOT.on(*qubits[:2])
     with pytest.raises(TypeError, match="not an instance of BlockMeasure"):
-        _ = arc.measure_cost(bad_op)  # type: ignore[arg-type]
+        _ = arc.block_measure_cost(bad_op)  # type: ignore[arg-type]
 
 
 def test_bicycle_reset_cost(
