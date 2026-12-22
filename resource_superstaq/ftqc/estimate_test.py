@@ -145,9 +145,15 @@ def test_all_primitives(estimator: est.ResourceEstimator) -> None:
             ccz_distillation_factories=1,
         )
 
-        t_block = tuple(context.pid_to_qid[pid] for pid, role in context.roles.items() if role == 4)
+        t_block = tuple(
+            context.pid_to_qid[pid]
+            for pid, role in context.roles.items()
+            if role == ctx.PatchRoles.T_FACTORY
+        )
         ccz_block = tuple(
-            context.pid_to_qid[pid] for pid, role in context.roles.items() if role == 5
+            context.pid_to_qid[pid]
+            for pid, role in context.roles.items()
+            if role == ctx.PatchRoles.CCZ_FACTORY
         )
 
         circuit += [cirq.CNOT.on(dummy_qubits[i], dummy_qubits[i + 1]) for i in range(8)]

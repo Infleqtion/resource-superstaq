@@ -897,8 +897,8 @@ class DefaultMovement(SurfaceArchitecture):
             pid = context.qid_to_pid[qid]
             role = context.roles[pid]
             # Get slot in Measurement/Interaction Zone
-            if role in (6, 7):
-                region = layout.regions[0 if role == 6 else 1]
+            if role in (ctx.PatchRoles.INTERACTION_ZONE, ctx.PatchRoles.MEASUREMENT_ZONE):
+                region = layout.regions[0 if role == ctx.PatchRoles.INTERACTION_ZONE else 1]
                 zone_pids = sorted(p for p, r in context.roles.items() if r == role)
                 zone_slot = zone_pids.index(pid)
                 return region.row, region.col + zone_slot
@@ -918,11 +918,11 @@ class DefaultMovement(SurfaceArchitecture):
         dy = abs(trgt_row - ctrl_row) // patch_length  # number of logical patches vertically
         patch_length = 2 * self.d
         trgt_role = context.roles[context.qid_to_pid[trgt]]
-        if trgt_role == 7:
+        if trgt_role == ctx.PatchRoles.MEASUREMENT_ZONE:
             return _measurement_zone_move_precompiled(
                 dx=dx, dy=dy, patch_length=patch_length, site_spacing=site_spacing
             )
-        elif trgt_role == 6:
+        elif trgt_role == ctx.PatchRoles.INTERACTION_ZONE:
             return _interaction_zone_move_precompiled(
                 dx=dx, dy=dy, patch_length=patch_length, site_spacing=site_spacing
             )

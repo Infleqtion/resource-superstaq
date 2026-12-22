@@ -815,8 +815,16 @@ def test_logical_moves(
     logical1 = context.pid_to_qid[0]
     logical2 = context.pid_to_qid[1]
 
-    interaction = next(context.pid_to_qid[pid] for pid, role in context.roles.items() if role == 6)
-    measurement = next(context.pid_to_qid[pid] for pid, role in context.roles.items() if role == 7)
+    interaction = next(
+        context.pid_to_qid[pid]
+        for pid, role in context.roles.items()
+        if role == ctx.PatchRoles.INTERACTION_ZONE
+    )
+    measurement = next(
+        context.pid_to_qid[pid]
+        for pid, role in context.roles.items()
+        if role == ctx.PatchRoles.MEASUREMENT_ZONE
+    )
 
     interaction_move = css.MovementGate({0: 1}).on(cirq.GridQubit(0, 1), cirq.GridQubit(-1, 2))
     interaction_move = _require_gate_operation(interaction_move)

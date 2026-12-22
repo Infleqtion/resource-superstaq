@@ -39,7 +39,11 @@ def test_bare_movement_context() -> None:
     circuit = cirq.Circuit(cirq.I.on_each(cirq.LineQubit.range(3)))
     layout = simplified_movement_layout(3, 0, 0, 0)
     context = ctx.build_movement_context(circuit, layout)
-    expected_roles = {0: ctx.PatchRoles.PROGRAM, 1: ctx.PatchRoles.PROGRAM, 2: ctx.PatchRoles.PROGRAM}
+    expected_roles = {
+        0: ctx.PatchRoles.PROGRAM,
+        1: ctx.PatchRoles.PROGRAM,
+        2: ctx.PatchRoles.PROGRAM,
+    }
 
     assert context.roles == expected_roles
     assert set(context.qid_to_pid) == set(cirq.LineQubit.range(3))
@@ -97,8 +101,13 @@ def test_movement_context_with_factories(t_cults: int, t_dists: int, ccz_dists: 
         ccz_distillation_factories=ccz_dists,
     )
     assert sum(role == ctx.PatchRoles.PROGRAM for role in context.roles.values()) == 3
-    assert sum(role == ctx.PatchRoles.T_FACTORY for role in context.roles.values()) == t_cults + 31 * t_dists
-    assert sum(role == ctx.PatchRoles.CCZ_FACTORY for role in context.roles.values()) == 23 * ccz_dists
+    assert (
+        sum(role == ctx.PatchRoles.T_FACTORY for role in context.roles.values())
+        == t_cults + 31 * t_dists
+    )
+    assert (
+        sum(role == ctx.PatchRoles.CCZ_FACTORY for role in context.roles.values()) == 23 * ccz_dists
+    )
 
     assert context.distil_t == bool(t_dists)
     assert context.cult_t != bool(t_dists)

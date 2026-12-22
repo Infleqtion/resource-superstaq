@@ -20,6 +20,7 @@ import cirq
 import resource_superstaq.ftqc.codepatch as cpa
 import resource_superstaq.ftqc.layout as lyt
 
+
 class PatchRoles(enum.Enum):
     UNASSIGNED = 0
     PROGRAM = 1

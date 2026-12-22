@@ -272,18 +272,31 @@ def test_nearest_factory() -> None:
     )
     source_factory = (cirq.NamedQubit("p0"),)
     # Most basic example
-    context = make_context(roles={0: ctx.PatchRoles.PROGRAM, 1: ctx.PatchRoles.T_FACTORY, 2: ctx.PatchRoles.T_FACTORY}, factories={(1,): 4, (2,): 4})
+    context = make_context(
+        roles={0: ctx.PatchRoles.PROGRAM, 1: ctx.PatchRoles.T_FACTORY, 2: ctx.PatchRoles.T_FACTORY},
+        factories={(1,): 4, (2,): 4},
+    )
     expected_nearest_factory = (1,)
     assert comp._nearest_factory(source_factory, 4, layout, context) == expected_nearest_factory
     # Check that removing closest factory changes answer
-    context = make_context(roles={0: ctx.PatchRoles.PROGRAM, 1: ctx.PatchRoles.T_FACTORY, 2: ctx.PatchRoles.T_FACTORY}, factories={(2,): 4})
+    context = make_context(
+        roles={0: ctx.PatchRoles.PROGRAM, 1: ctx.PatchRoles.T_FACTORY, 2: ctx.PatchRoles.T_FACTORY},
+        factories={(2,): 4},
+    )
     expected_nearest_factory = (2,)
     assert comp._nearest_factory(source_factory, 4, layout, context) == expected_nearest_factory
     # Raises error when factory is unavailable
     with pytest.raises(ValueError, match="No available factories"):
         _ = comp._nearest_factory(source_factory, 5, layout, context)
     # Make sure closest does not change in context of other factories
-    context = make_context(roles={0: ctx.PatchRoles.PROGRAM, 1: ctx.PatchRoles.CCZ_FACTORY, 2: ctx.PatchRoles.T_FACTORY}, factories={(1,): 5, (2,): 4})
+    context = make_context(
+        roles={
+            0: ctx.PatchRoles.PROGRAM,
+            1: ctx.PatchRoles.CCZ_FACTORY,
+            2: ctx.PatchRoles.T_FACTORY,
+        },
+        factories={(1,): 5, (2,): 4},
+    )
     assert comp._nearest_factory(source_factory, 4, layout, context) == (2,)
 
 
@@ -385,11 +398,15 @@ def test_add_zones_to_context(interaction_zone: bool, measure_zone: bool) -> Non
     next_pid = 54
 
     if interaction_zone:
-        expected_roles.update(dict.fromkeys(range(next_pid, next_pid + 8), ctx.PatchRoles.INTERACTION_ZONE))
+        expected_roles.update(
+            dict.fromkeys(range(next_pid, next_pid + 8), ctx.PatchRoles.INTERACTION_ZONE)
+        )
         next_pid += 8
 
     if measure_zone:
-        expected_roles.update(dict.fromkeys(range(next_pid, next_pid + 8), ctx.PatchRoles.MEASUREMENT_ZONE))
+        expected_roles.update(
+            dict.fromkeys(range(next_pid, next_pid + 8), ctx.PatchRoles.MEASUREMENT_ZONE)
+        )
 
     assert new_context.roles == expected_roles
     assert context.roles == original_roles
@@ -451,7 +468,9 @@ def test_post_op_syndrome_extraction(verbose: bool) -> None:
 def test_handle_idling(verbose: bool) -> None:
     p0, p1, anc = cirq.NamedQubit("p0"), cirq.NamedQubit("p1"), cirq.NamedQubit("p2")
 
-    context = make_context(roles={0: ctx.PatchRoles.PROGRAM, 1: ctx.PatchRoles.PROGRAM, 2: ctx.PatchRoles.ANCILLA})
+    context = make_context(
+        roles={0: ctx.PatchRoles.PROGRAM, 1: ctx.PatchRoles.PROGRAM, 2: ctx.PatchRoles.ANCILLA}
+    )
     arc = arch.DefaultLattice(d=5, syndrome_rounds=2)
 
     se = lsp.SyndromeExtract(1, 2)
@@ -506,7 +525,15 @@ def test_route_and_decompose_lattice_cnot() -> None:
             for pid, (r, c) in positions.items()
         },
     )
-    context = make_context(roles={0: ctx.PatchRoles.PROGRAM, 1: ctx.PatchRoles.ANCILLA, 2: ctx.PatchRoles.PROGRAM, 3: ctx.PatchRoles.PROGRAM, 4: ctx.PatchRoles.ANCILLA})
+    context = make_context(
+        roles={
+            0: ctx.PatchRoles.PROGRAM,
+            1: ctx.PatchRoles.ANCILLA,
+            2: ctx.PatchRoles.PROGRAM,
+            3: ctx.PatchRoles.PROGRAM,
+            4: ctx.PatchRoles.ANCILLA,
+        }
+    )
 
     best_route = comp.route_lattice_cnot(
         context.pid_to_qid[0], context.pid_to_qid[2], layout, context
@@ -572,8 +599,16 @@ def test_add_moves(interaction_zone: bool, measure_zone: bool, verbose: bool) ->
     )
     result = comp.add_moves(circuit, context, layout, verbose=verbose)
 
-    interaction_qids = [context.pid_to_qid[pid] for pid, role in context.roles.items() if role == ctx.PatchRoles.INTERACTION_ZONE]
-    measurement_qids = [context.pid_to_qid[pid] for pid, role in context.roles.items() if role == ctx.PatchRoles.MEASUREMENT_ZONE]
+    interaction_qids = [
+        context.pid_to_qid[pid]
+        for pid, role in context.roles.items()
+        if role == ctx.PatchRoles.INTERACTION_ZONE
+    ]
+    measurement_qids = [
+        context.pid_to_qid[pid]
+        for pid, role in context.roles.items()
+        if role == ctx.PatchRoles.MEASUREMENT_ZONE
+    ]
     move = css.MovementGate({0: 1})
     move_dg = css.MovementGate({1: 0})
 
@@ -656,7 +691,9 @@ def test_replace_cirq_op() -> None:
         ccz_distillation_factories=0,
         dynamic=False,
     )
-    logical_pid = next(pid for pid, role in movement_context.roles.items() if role == ctx.PatchRoles.PROGRAM)
+    logical_pid = next(
+        pid for pid, role in movement_context.roles.items() if role == ctx.PatchRoles.PROGRAM
+    )
     t_qubit = movement_context.pid_to_qid[logical_pid]
     op_to_replace = cirq.T.on(t_qubit)
 
