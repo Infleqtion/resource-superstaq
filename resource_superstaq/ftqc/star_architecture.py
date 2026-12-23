@@ -14,6 +14,7 @@
 import collections
 import math
 import typing
+from functools import cached_property
 
 import cirq
 import cirq_superstaq as css
@@ -85,7 +86,7 @@ class BicycleChainArchitecture(arch.Architecture):
             css.MovementGate: self.move_cost,
         }
 
-    @property
+    @cached_property
     def _cnot_cost(self) -> rst.CostDict:
         data_qubits = len(self._code)
         gate_cost: rst.GateCounts = {
@@ -104,7 +105,7 @@ class BicycleChainArchitecture(arch.Architecture):
     def cnot_cost(self, op: cirq.GateOperation, **kwargs: object) -> rst.CostDict:
         return self._cnot_cost
 
-    @property
+    @cached_property
     def _syndrome_extract_cost(self) -> rst.CostDict:
         # Assuming an SE schedule is eight moments, based on paper
         rounds = self.syndrome_rounds
@@ -131,7 +132,7 @@ class BicycleChainArchitecture(arch.Architecture):
     def syndrome_extract_cost(self, op: cirq.Operation, **kwargs: object) -> rst.CostDict:
         return self._syndrome_extract_cost
 
-    @property
+    @cached_property
     def _z_syndrome_extract_cost(self) -> rst.CostDict:
         # Single round of Z-only syndrome extraction
         data_qubits = len(self._code)
@@ -190,7 +191,7 @@ class BicycleChainArchitecture(arch.Architecture):
             raise TypeError("Operation is not an instance of BlockMeasure")
         return self._block_measure_cost(op.gate.basis)
 
-    @property
+    @cached_property
     def _h_cost(self) -> rst.CostDict:
         gate_cost: rst.GateCounts = {cirq.PhasedXZGate: len(self._code)}
         moment_cost: rst.GateCounts = {cirq.PhasedXZGate: 1}
@@ -200,7 +201,7 @@ class BicycleChainArchitecture(arch.Architecture):
     def h_cost(self, op: cirq.GateOperation, **kwargs: object) -> rst.CostDict:
         return self._h_cost
 
-    @property
+    @cached_property
     def _s_cost(self) -> rst.CostDict:
         gate_cost: rst.GateCounts = {cirq.PhasedXZGate: len(self._code)}
         moment_cost: rst.GateCounts = {cirq.PhasedXZGate: 1}
@@ -210,7 +211,7 @@ class BicycleChainArchitecture(arch.Architecture):
     def s_cost(self, op: cirq.GateOperation, **kwargs: object) -> rst.CostDict:
         return self._s_cost
 
-    @property
+    @cached_property
     def _permutation_cost(self) -> rst.CostDict:
         gate_cost: rst.GateCounts = {css.MovementGate: 2}
         moment_cost: rst.GateCounts = {css.MovementGate: 2}
@@ -223,7 +224,7 @@ class BicycleChainArchitecture(arch.Architecture):
         """
         return self._permutation_cost
 
-    @property
+    @cached_property
     def _move_cost(self) -> rst.CostDict:
         gate_cost: rst.GateCounts = {css.MovementGate: 1}
         moment_cost: rst.GateCounts = {css.MovementGate: 1}
@@ -241,7 +242,7 @@ class BicycleChainArchitecture(arch.Architecture):
         op_time = self.total_time(moment_cost_dict=moment_cost)
         return rst.CostDict(op_time=op_time, moment_cost=moment_cost, gate_cost=gate_cost)
 
-    @property
+    @cached_property
     def _rz_prep_cost(self) -> rst.CostDict:
         syndrome_extraction_cost = self._syndrome_extract_cost
         n = len(self._code)
