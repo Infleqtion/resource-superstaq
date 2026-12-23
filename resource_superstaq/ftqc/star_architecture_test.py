@@ -20,8 +20,8 @@ import qldpc
 import sympy
 
 import resource_superstaq.ftqc.estimate as est
-import resource_superstaq.ftqc.lattice_surgery_primitives as lsp
 import resource_superstaq.ftqc.layout as lyt
+import resource_superstaq.ftqc.logical_code_primitives as lcp
 import resource_superstaq.ftqc.star_architecture as star
 import resource_superstaq.typing as rst
 
@@ -58,13 +58,13 @@ def test_bicycle_clifford_costs(
     arc = bicycle_architecture
     qubits = cirq.LineQubit.range(16)
 
-    for gate in (lsp.BlockH(8), lsp.BlockS(8)):
+    for gate in (lcp.BlockH(8), lcp.BlockS(8)):
         op = gate.on(*qubits[:8])
         assert arc.gate_cost(op) == {cirq.PhasedXZGate: 56}
         assert arc.moment_cost(op) == {cirq.PhasedXZGate: 1}
         assert arc.op_time(op) == pytest.approx(5.0)
 
-    op = lsp.BlockCNOT(8).on(*qubits)
+    op = lcp.BlockCNOT(8).on(*qubits)
 
     assert arc.gate_cost(op) == {
         cirq.CZ: 56,
@@ -86,7 +86,7 @@ def test_bicycle_syndrome_extract_cost(
 ) -> None:
     arc = bicycle_architecture
     qubits = cirq.LineQubit.range(8)
-    op = lsp.BlockSyndromeExtract(8).on(*qubits)
+    op = lcp.BlockSyndromeExtract(8).on(*qubits)
 
     assert arc.gate_cost(op) == {
         cirq.PhasedXZGate: 952,
@@ -135,7 +135,7 @@ def test_bicycle_block_measure_cost(
 ) -> None:
     arc = bicycle_architecture
     qubits = cirq.LineQubit.range(8)
-    op = lsp.BlockMeasure(8, basis).on(*qubits)
+    op = lcp.BlockMeasure(8, basis).on(*qubits)
 
     expected_gate_cost: rst.GateCounts = {cirq.MeasurementGate: 56}
     expected_moment_cost: rst.GateCounts = {cirq.MeasurementGate: 1}
@@ -159,7 +159,7 @@ def test_bicycle_reset_cost(
 ) -> None:
     arc = bicycle_architecture
     qubits = cirq.LineQubit.range(8)
-    op = lsp.BlockReset(8).on(*qubits)
+    op = lcp.BlockReset(8).on(*qubits)
 
     assert arc.gate_cost(op) == {cirq.ResetChannel: 56}
     assert arc.moment_cost(op) == {cirq.ResetChannel: 1}
@@ -178,7 +178,7 @@ def test_rz_prep_cost(
     )
 
     qubits = cirq.LineQubit.range(8)
-    op = lsp.BlockRzPrep(8, [0.1] * 8).on(*qubits)
+    op = lcp.BlockRzPrep(8, [0.1] * 8).on(*qubits)
 
     expected_gate_cost = {
         cirq.PhasedXZGate: 1608,
@@ -217,7 +217,7 @@ def test_syndrome_round_scaling(
         syndrome_rounds=rounds,
     )
 
-    op = lsp.BlockSyndromeExtract(8).on(*cirq.LineQubit.range(8))
+    op = lcp.BlockSyndromeExtract(8).on(*cirq.LineQubit.range(8))
 
     assert arc.gate_cost(op)[cirq.CZ] == 448 * rounds
     assert arc.moment_cost(op)[cirq.CZ] == 8 * rounds
@@ -248,10 +248,10 @@ def test_bicycle_primitive_circuit(
     block_b = qubits[8:]
 
     circuit = cirq.Circuit(
-        lsp.BlockH(8).on(*block_a),
-        lsp.BlockCNOT(8).on(*qubits),
-        lsp.BlockSyndromeExtract(8).on(*block_b),
-        lsp.BlockMeasure(8, "X").on(*block_b),
+        lcp.BlockH(8).on(*block_a),
+        lcp.BlockCNOT(8).on(*qubits),
+        lcp.BlockSyndromeExtract(8).on(*block_b),
+        lcp.BlockMeasure(8, "X").on(*block_b),
     )
 
     assert arc.primitives.validate(circuit)
@@ -271,11 +271,11 @@ def test_bicycle_resource_estimator(
     block_b = qubits[8:]
 
     circuit = cirq.Circuit(
-        lsp.BlockH(8).on(*block_a),
-        lsp.BlockS(8).on(*block_b),
-        lsp.BlockCNOT(8).on(*qubits),
-        lsp.BlockSyndromeExtract(8).on(*block_b),
-        lsp.BlockMeasure(8, "X").on(*block_b),
+        lcp.BlockH(8).on(*block_a),
+        lcp.BlockS(8).on(*block_b),
+        lcp.BlockCNOT(8).on(*qubits),
+        lcp.BlockSyndromeExtract(8).on(*block_b),
+        lcp.BlockMeasure(8, "X").on(*block_b),
     )
 
     # This Layout is really just a dummy

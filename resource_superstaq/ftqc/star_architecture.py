@@ -21,7 +21,7 @@ import cirq_superstaq as css
 import qldpc
 
 import resource_superstaq.ftqc.architecture as arch
-import resource_superstaq.ftqc.lattice_surgery_primitives as lsp
+import resource_superstaq.ftqc.logical_code_primitives as lcp
 import resource_superstaq.typing as rst
 
 
@@ -61,13 +61,13 @@ class BicycleChainArchitecture(arch.Architecture):
         self.state_prep_repetition = state_prep_repetition
         super().__init__(code, distance_to_use=6)
         self._primitives = cirq.Gateset(
-            lsp.BlockCNOT,
-            lsp.BlockH,
-            lsp.BlockS,
-            lsp.BlockSyndromeExtract,
-            lsp.BlockRzPrep,
-            lsp.BlockMeasure,
-            lsp.BlockReset,
+            lcp.BlockCNOT,
+            lcp.BlockH,
+            lcp.BlockS,
+            lcp.BlockSyndromeExtract,
+            lcp.BlockRzPrep,
+            lcp.BlockMeasure,
+            lcp.BlockReset,
             cirq.QubitPermutationGate,  # captures logical repermutation
             css.MovementGate,
         )
@@ -75,13 +75,13 @@ class BicycleChainArchitecture(arch.Architecture):
 
     def __post_init__(self) -> None:
         self.op_cost = {
-            lsp.BlockCNOT: self.cnot_cost,
-            lsp.BlockH: self.h_cost,
-            lsp.BlockS: self.s_cost,
-            lsp.BlockSyndromeExtract: self.syndrome_extract_cost,
-            lsp.BlockRzPrep: self.rz_prep_cost,
-            lsp.BlockMeasure: self.block_measure_cost,
-            lsp.BlockReset: self.reset_channel_cost,
+            lcp.BlockCNOT: self.cnot_cost,
+            lcp.BlockH: self.h_cost,
+            lcp.BlockS: self.s_cost,
+            lcp.BlockSyndromeExtract: self.syndrome_extract_cost,
+            lcp.BlockRzPrep: self.rz_prep_cost,
+            lcp.BlockMeasure: self.block_measure_cost,
+            lcp.BlockReset: self.reset_channel_cost,
             cirq.QubitPermutationGate: self.permutation_cost,
             css.MovementGate: self.move_cost,
         }
@@ -187,7 +187,7 @@ class BicycleChainArchitecture(arch.Architecture):
         return rst.CostDict(op_time=op_time, moment_cost=moment_cost, gate_cost=gate_cost)
 
     def block_measure_cost(self, op: cirq.GateOperation, **kwargs: object) -> rst.CostDict:
-        if not isinstance(op.gate, lsp.BlockMeasure):
+        if not isinstance(op.gate, lcp.BlockMeasure):
             raise TypeError("Operation is not an instance of BlockMeasure")
         return self._block_measure_cost(op.gate.basis)
 
