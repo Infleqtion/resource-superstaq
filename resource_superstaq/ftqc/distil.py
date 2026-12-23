@@ -24,7 +24,7 @@ import resource_superstaq.ftqc.context as ctx
 import resource_superstaq.ftqc.layout as lyt
 from resource_superstaq.ftqc.compile_ftqc import add_moves
 from resource_superstaq.ftqc.estimate import ResourceEstimator
-from resource_superstaq.ftqc.lattice_surgery_primitives import Cultivate
+from resource_superstaq.ftqc.logical_code_primitives import Cultivate
 from resource_superstaq.typing import CostDict
 
 if TYPE_CHECKING:

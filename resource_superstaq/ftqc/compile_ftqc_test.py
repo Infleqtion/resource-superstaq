@@ -24,8 +24,8 @@ import resource_superstaq.ftqc.architecture as arch
 import resource_superstaq.ftqc.codepatch as cpa
 import resource_superstaq.ftqc.compile_ftqc as comp
 import resource_superstaq.ftqc.context as ctx
-import resource_superstaq.ftqc.lattice_surgery_primitives as lsp
 import resource_superstaq.ftqc.layout as lyt
+import resource_superstaq.ftqc.logical_code_primitives as lcp
 
 
 def make_context(
@@ -108,18 +108,18 @@ def test_requires_resource(op: cirq.Operation, transversal_cnot: bool, expected:
     [
         (
             cirq.CCZ.on(*cirq.LineQubit.range(3)),
-            lsp.Distil("CCZ"),
-            lsp.ResourceCorrection("CCZ"),
+            lcp.Distil("CCZ"),
+            lcp.ResourceCorrection("CCZ"),
             5,
         ),
         (
             cirq.S.on(cirq.LineQubit(0)),
-            lsp.Cultivate(pi / 2),
+            lcp.Cultivate(pi / 2),
             cirq.Z,
             3,
         ),
-        (cirq.T.on(cirq.LineQubit(0)), lsp.Cultivate(pi / 4), lsp.ResourceCorrection("T"), 4),
-        (cirq.T.on(cirq.LineQubit(0)), lsp.Distil("T"), lsp.ResourceCorrection("T"), 4),
+        (cirq.T.on(cirq.LineQubit(0)), lcp.Cultivate(pi / 4), lcp.ResourceCorrection("T"), 4),
+        (cirq.T.on(cirq.LineQubit(0)), lcp.Distil("T"), lcp.ResourceCorrection("T"), 4),
     ],
 )
 def test_determine_resource_dynamic(
@@ -128,7 +128,7 @@ def test_determine_resource_dynamic(
     expected_correct: cirq.Gate,
     expected_rid: int,
 ) -> None:
-    distil_t = expected_prep == lsp.Distil("T")
+    distil_t = expected_prep == lcp.Distil("T")
     context = make_context(roles={}, distil_t=distil_t, dynamic=True)
     prep_gate, correction, resource_id = comp._determine_resource(op, context)
     assert prep_gate == expected_prep
@@ -141,7 +141,7 @@ def test_determine_resource_ccz_static() -> None:
     context = make_context(roles={}, distil_t=False, dynamic=False)
     qubits = cirq.LineQubit.range(3)
     base_op = cirq.CCZ.on(*qubits)
-    expected_prep = lsp.Distil("CCZ")
+    expected_prep = lcp.Distil("CCZ")
     expected_correct = [
         *cirq.H.on_each(*qubits),
         *cirq.X.on_each(*qubits),
@@ -162,7 +162,7 @@ def test_determine_resource_ccz_static() -> None:
 def test_determine_resource_t_static(distil_t: bool) -> None:
     context = make_context(roles={}, distil_t=distil_t, dynamic=False)
     base_op = cirq.T.on(cirq.LineQubit(0))
-    expected_prep = lsp.Distil("T") if distil_t else lsp.Cultivate(pi / 4)
+    expected_prep = lcp.Distil("T") if distil_t else lcp.Cultivate(pi / 4)
     expected_correct = cirq.S
     expected_rid = 4
     prep, correct, rid = comp._determine_resource(base_op, context)
@@ -331,7 +331,7 @@ def test_teleport_resource() -> None:
     assert len(result) == 5
     first_op = result[0]
     assert isinstance(first_op, cirq.GateOperation)
-    assert first_op.gate == lsp.Distil("CCZ")
+    assert first_op.gate == lcp.Distil("CCZ")
     assert len(first_op.qubits) == 23
 
     factory_qubits = tuple(context.pid_to_qid[i] for i in (8, 9, 10))
@@ -339,7 +339,7 @@ def test_teleport_resource() -> None:
     assert result[1] == cirq.Moment(cirq.CNOT.on(f, q) for f, q in zip(factory_qubits, qubits))
     assert result[2] == cirq.Moment(cirq.measure(q, key="") for q in factory_qubits)
     assert result[3] == cirq.Moment(cirq.reset(q) for q in factory_qubits)
-    assert result[4] == lsp.ResourceCorrection("CCZ").on(*qubits)
+    assert result[4] == lcp.ResourceCorrection("CCZ").on(*qubits)
 
     # Check that the consumed resources are no longer available
     assert (8, 9, 10) not in context.factories
@@ -473,8 +473,8 @@ def test_handle_idling(verbose: bool) -> None:
     )
     arc = arch.DefaultLattice(d=5, syndrome_rounds=2)
 
-    se = lsp.SyndromeExtract(1, 2)
-    split = lsp.Split(partitions=[1, 1], smooth=True).on(p0, anc)
+    se = lcp.SyndromeExtract(1, 2)
+    split = lcp.Split(partitions=[1, 1], smooth=True).on(p0, anc)
 
     circuit = cirq.Circuit(
         cirq.Moment([se.on(p0)]),  # Initial state prep
@@ -551,10 +551,10 @@ def test_route_and_decompose_lattice_cnot() -> None:
     result = comp._decompose_lattice_cnot(q0, q2, layout, context)
 
     expected = [
-        lsp.Merge(num_qubits=2, smooth=True).on(q2, q1),
-        lsp.Split(partitions=[1, 1], smooth=True).on(q2, q1),
-        lsp.Merge(num_qubits=2, smooth=False).on(q1, q0),
-        lsp.Split(partitions=[1, 1], smooth=False).on(q1, q0),
+        lcp.Merge(num_qubits=2, smooth=True).on(q2, q1),
+        lcp.Split(partitions=[1, 1], smooth=True).on(q2, q1),
+        lcp.Merge(num_qubits=2, smooth=False).on(q1, q0),
+        lcp.Split(partitions=[1, 1], smooth=False).on(q1, q0),
     ]
 
     assert result == expected
@@ -667,10 +667,10 @@ def test_replace_cirq_op() -> None:
         assert isinstance(op, cirq.GateOperation)
         gate_types.append(type(op.gate))
     assert gate_types == [
-        lsp.Merge,
-        lsp.Split,
-        lsp.Merge,
-        lsp.Split,
+        lcp.Merge,
+        lcp.Split,
+        lcp.Merge,
+        lcp.Split,
     ]
 
     # Replace a T gate with an injected T state in a movement layout
@@ -703,7 +703,7 @@ def test_replace_cirq_op() -> None:
     assert isinstance(first_op, cirq.GateOperation)
     assert isinstance(last_op, cirq.GateOperation)
     assert len(decomposition) == 5
-    assert first_op.gate == lsp.Cultivate(pi / 4)
+    assert first_op.gate == lcp.Cultivate(pi / 4)
     assert last_op == cirq.S.on(t_qubit)
 
     # Test that some operations cannot be replaced
@@ -757,7 +757,7 @@ def test_ft_compile(movement: bool) -> None:
     )
 
     expected = cirq.Circuit(
-        lsp.SyndromeExtract(1, 1).on(q0),
+        lcp.SyndromeExtract(1, 1).on(q0),
         cirq.X(q0),
     )
 

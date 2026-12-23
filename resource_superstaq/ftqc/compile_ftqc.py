@@ -37,8 +37,8 @@ import resource_superstaq.ftqc.architecture as arch
 import resource_superstaq.ftqc.context as ctx
 
 from . import codepatch as cpa
-from . import lattice_surgery_primitives as lsp
 from . import layout as lyt
+from . import logical_code_primitives as lcp
 
 ## Some questions I still have:
 ##  Which functions should be private and which should not?
@@ -150,12 +150,12 @@ def _decompose_lattice_cnot(
     path_qubits = [context.pid_to_qid[patch_id] for patch_id in path_patch_ids]
     num_qubits = len(path_qubits)
     decomposition: list[cirq.Operation | cirq.Moment] = [
-        lsp.Merge(num_qubits=num_qubits - 1, smooth=True).on(*path_qubits[:-1]),
-        lsp.Split(partitions=[1, len(path_qubits[:-1]) - 1], smooth=True).on(
+        lcp.Merge(num_qubits=num_qubits - 1, smooth=True).on(*path_qubits[:-1]),
+        lcp.Split(partitions=[1, len(path_qubits[:-1]) - 1], smooth=True).on(
             *path_qubits[:-1],
         ),
-        lsp.Merge(num_qubits=num_qubits - 1, smooth=False).on(*path_qubits[1:]),
-        lsp.Split(partitions=[1] * (len(path_qubits[1:])), smooth=False).on(*path_qubits[1:]),
+        lcp.Merge(num_qubits=num_qubits - 1, smooth=False).on(*path_qubits[1:]),
+        lcp.Split(partitions=[1] * (len(path_qubits[1:])), smooth=False).on(*path_qubits[1:]),
     ]
     return decomposition
 
@@ -194,12 +194,12 @@ def replace_cirq_op(
 def _determine_resource(
     op: cirq.Operation, context: ctx.Context
 ) -> tuple[cirq.Gate, cirq.Gate | list[cirq.Operation], int]:
-    prep_gate: lsp.Cultivate | lsp.Distil
+    prep_gate: lcp.Cultivate | lcp.Distil
     correction: cirq.Gate | list[cirq.Operation]
     if op in cirq.GateFamily(cirq.CCZ):
-        prep_gate = lsp.Distil("CCZ")
+        prep_gate = lcp.Distil("CCZ")
         if context.dynamic:
-            correction = lsp.ResourceCorrection("CCZ")
+            correction = lcp.ResourceCorrection("CCZ")
             resource_id = 5
         else:
             correction = [
@@ -210,16 +210,16 @@ def _determine_resource(
             ]
             resource_id = 5
     elif op in cirq.GateFamily(cirq.S):
-        prep_gate = lsp.Cultivate(pi / 2)
+        prep_gate = lcp.Cultivate(pi / 2)
         correction = cirq.Z
         resource_id = 3
     elif op in cirq.GateFamily(cirq.T) and context.distil_t:
-        prep_gate = lsp.Distil("T")
-        correction = lsp.ResourceCorrection("T") if context.dynamic else cirq.S
+        prep_gate = lcp.Distil("T")
+        correction = lcp.ResourceCorrection("T") if context.dynamic else cirq.S
         resource_id = 4
     elif op in cirq.GateFamily(cirq.T) and context.cult_t:
-        prep_gate = lsp.Cultivate(pi / 4)
-        correction = lsp.ResourceCorrection("T") if context.dynamic else cirq.S
+        prep_gate = lcp.Cultivate(pi / 4)
+        correction = lcp.ResourceCorrection("T") if context.dynamic else cirq.S
         resource_id = 4
     else:
         raise ValueError(f"Invalid resource encountered: {op.gate}")
@@ -396,15 +396,15 @@ def handle_idling(
     tstart = time.time()
 
     rounds = arc.rounds
-    se = lsp.SyndromeExtract(1, rounds)
+    se = lcp.SyndromeExtract(1, rounds)
 
     def _map_fn(moment: cirq.Moment, moment_idx: int) -> cirq.Moment | Sequence[cirq.Moment]:
         if verbose > 0:
             knock_off_tqdm(moment_idx=moment_idx, total=total, tstart=tstart, message="Idling:")
-        if all(isinstance(gate.gate, (css.Barrier, lsp.Split)) for gate in moment):
+        if all(isinstance(gate.gate, (css.Barrier, lcp.Split)) for gate in moment):
             return moment
         if moment_idx == 0 or sum(
-            isinstance(gate.gate, lsp.SyndromeExtract) for gate in moment
+            isinstance(gate.gate, lcp.SyndromeExtract) for gate in moment
         ) == len(non_ancillas):
             # This is stateprep or a moment equivalent to idling, so we do not need to add idling
             return moment
@@ -468,14 +468,14 @@ def post_op_syndrome_extraction(
     ops_to_correct: list[cirq.Gate] = [
         cirq.CNOT,
         cirq.S,
-        lsp.ResourceCorrection("T"),
-        lsp.ResourceCorrection("CCZ"),
+        lcp.ResourceCorrection("T"),
+        lcp.ResourceCorrection("CCZ"),
     ]
     if isinstance(arc, arch.DefaultMovement):
         ops_to_correct.append(cirq.H)
 
     rounds = arc.rounds
-    syndrome_extract = lsp.SyndromeExtract(1, rounds)
+    syndrome_extract = lcp.SyndromeExtract(1, rounds)
 
     total = len(circuit)
     tstart = time.time()
@@ -657,7 +657,7 @@ def ft_compile(
         if rid == ctx.PatchRoles.PROGRAM
     ]
     rounds = arc.rounds
-    state_prep = cirq.Circuit(lsp.SyndromeExtract(1, rounds).on_each(*logical_qubits))
+    state_prep = cirq.Circuit(lcp.SyndromeExtract(1, rounds).on_each(*logical_qubits))
     circuit = state_prep + circuit
 
     # Add SyndromeExtraction after logical operations

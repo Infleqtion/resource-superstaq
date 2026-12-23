@@ -25,8 +25,8 @@ from numpy import isclose
 import resource_superstaq.ftqc.architecture as arch
 import resource_superstaq.ftqc.context as ctx
 import resource_superstaq.ftqc.estimate as est
-import resource_superstaq.ftqc.lattice_surgery_primitives as lsp
 import resource_superstaq.ftqc.layout as lyt
+import resource_superstaq.ftqc.logical_code_primitives as lcp
 from resource_superstaq.ftqc import ccz_8_to_1, distil_15_to_1
 from resource_superstaq.typing import GateKey
 
@@ -132,8 +132,8 @@ def test_all_primitives(estimator: est.ResourceEstimator) -> None:
     circuit += [cirq.X.on(q) for q in dummy_qubits]
     circuit += [cirq.H.on(q) for q in dummy_qubits]
     circuit += [cirq.MeasurementGate(9, key="terminal").on(*dummy_qubits)]
-    circuit += [lsp.SyndromeExtract(1, 1).on(q) for q in dummy_qubits]
-    circuit += [lsp.ErrorCorrect(1).on(q) for q in dummy_qubits]
+    circuit += [lcp.SyndromeExtract(1, 1).on(q) for q in dummy_qubits]
+    circuit += [lcp.ErrorCorrect(1).on(q) for q in dummy_qubits]
     arc = estimator.arc
     assert isinstance(arc, arch.SurfaceArchitecture)
     layout: lyt.Layout
@@ -158,18 +158,18 @@ def test_all_primitives(estimator: est.ResourceEstimator) -> None:
 
         circuit += [cirq.CNOT.on(dummy_qubits[i], dummy_qubits[i + 1]) for i in range(8)]
         circuit += [cirq.S.on(q) for q in dummy_qubits]
-        circuit += [lsp.Distil("T").on(*t_block)]
-        circuit += [lsp.Distil("CCZ").on(*ccz_block)]
+        circuit += [lcp.Distil("T").on(*t_block)]
+        circuit += [lcp.Distil("CCZ").on(*ccz_block)]
 
     else:
         circuit += [
-            lsp.Merge(2, smooth=True).on(*dummy_qubits[:2]),
-            lsp.Split([1, 1], smooth=True).on(*dummy_qubits[:2]),
-            lsp.Merge(2, smooth=False).on(*dummy_qubits[1:3]),
-            lsp.Split([1, 1], smooth=False).on(*dummy_qubits[1:3]),
+            lcp.Merge(2, smooth=True).on(*dummy_qubits[:2]),
+            lcp.Split([1, 1], smooth=True).on(*dummy_qubits[:2]),
+            lcp.Merge(2, smooth=False).on(*dummy_qubits[1:3]),
+            lcp.Split([1, 1], smooth=False).on(*dummy_qubits[1:3]),
         ]
         layout, context = get_lattice_layout_and_context(circuit, estimator)
-    circuit += [lsp.Cultivate(pi / 4).on(q) for q in dummy_qubits]
+    circuit += [lcp.Cultivate(pi / 4).on(q) for q in dummy_qubits]
 
     # At least verify that there is no randomness in these estimates
     # Still TODO: Make this test better
@@ -194,26 +194,26 @@ def test_parallel_circuit_cost(
     )
     # Check that one round of Syndrome Extraction is less than one Merge
     circuit = cirq.Circuit(
-        lsp.SyndromeExtract(1, 1).on(qubit_a),
-        lsp.Merge(2, smooth=True).on(qubit_b, qubit_c),
+        lcp.SyndromeExtract(1, 1).on(qubit_a),
+        lcp.Merge(2, smooth=True).on(qubit_b, qubit_c),
     )
     column_layout, column_context = get_lattice_layout_and_context(circuit, lattice_estimator)
     estimated_moment_cost = lattice_estimator.parallel_circuit_cost(
         circuit=circuit, layout=column_layout, context=column_context
     )
-    expected_moment_cost = lattice_estimator.arc.moment_cost(lsp.Merge(2).on(qubit_b, qubit_c))
+    expected_moment_cost = lattice_estimator.arc.moment_cost(lcp.Merge(2).on(qubit_b, qubit_c))
     assert estimated_moment_cost == expected_moment_cost
 
     # Check that d rounds of Syndrome Extraction is equal to one Merge
     circuit = cirq.Circuit(
-        lsp.SyndromeExtract(1, lattice_estimator.arc.d).on(qubit_a),
-        lsp.Merge(2, smooth=True).on(qubit_b, qubit_c),
+        lcp.SyndromeExtract(1, lattice_estimator.arc.d).on(qubit_a),
+        lcp.Merge(2, smooth=True).on(qubit_b, qubit_c),
     )
     estimated_moment_cost = lattice_estimator.parallel_circuit_cost(
         circuit=circuit, layout=column_layout, context=column_context
     )
     expected_moment_cost = lattice_estimator.arc.moment_cost(
-        lsp.SyndromeExtract(1, lattice_estimator.arc.d).on(qubit_a),
+        lcp.SyndromeExtract(1, lattice_estimator.arc.d).on(qubit_a),
     )
     assert estimated_moment_cost == expected_moment_cost
 
@@ -241,7 +241,7 @@ def test_self_returns(
     # TODO: There are no self-returns anymore so this function is not well named
     qubit_a, qubit_b = cirq.GridQubit(0, 0), cirq.GridQubit(0, 1)
     circuit = cirq.Circuit(
-        [lsp.ErrorCorrect(2).on(qubit_a, qubit_b), cirq.ResetChannel().on(qubit_a)],
+        [lcp.ErrorCorrect(2).on(qubit_a, qubit_b), cirq.ResetChannel().on(qubit_a)],
     )
     movement_layout, movement_context = get_movement_layout_and_context(circuit, movement_estimator)
     cost = movement_estimator.serial_circuit_cost(
@@ -253,7 +253,7 @@ def test_self_returns(
 
     circuit = cirq.Circuit(
         [
-            lsp.ErrorCorrect(1).on_each(qubit_a, qubit_b),
+            lcp.ErrorCorrect(1).on_each(qubit_a, qubit_b),
             cirq.ResetChannel().on_each(qubit_a, qubit_b),
         ],
     )
@@ -279,7 +279,7 @@ def test_error_handling(
 ) -> None:
     qubit_a, qubit_b = cirq.GridQubit(0, 0), cirq.GridQubit(0, 1)
     # Check Bad Lattice Surgery Circuit
-    bad_circuit = cirq.Circuit([lsp.Cultivate(pi / 2).on(qubit_a), cirq.CNOT.on(qubit_a, qubit_b)])
+    bad_circuit = cirq.Circuit([lcp.Cultivate(pi / 2).on(qubit_a), cirq.CNOT.on(qubit_a, qubit_b)])
     column_layout, column_context = get_lattice_layout_and_context(bad_circuit, lattice_estimator)
     with pytest.raises(ValueError, match="incompatible"):
         _ = lattice_estimator.serial_circuit_cost(
@@ -367,7 +367,7 @@ def test_critical_path() -> None:
     # Critical paths are currently the same for both distillation circuits
     t_15_to_1 = distil_15_to_1()
     ccz_distilled = ccz_8_to_1()
-    expected_types: list[GateKey] = [lsp.Cultivate, cirq.CNOT, cirq.S, cirq.H, cirq.MeasurementGate]
+    expected_types: list[GateKey] = [lcp.Cultivate, cirq.CNOT, cirq.S, cirq.H, cirq.MeasurementGate]
     with pytest.warns(UserWarning, match="very expensive"):
         path1 = estim.critical_path(t_15_to_1, layout=layout, context=context)
         path2 = estim.critical_path(ccz_distilled, layout=layout, context=context)
@@ -379,7 +379,7 @@ def test_physical_qubit_count(lattice_estimator: est.ResourceEstimator) -> None:
     test_circuit = cirq.Circuit(
         [
             cirq.I.on(cirq.GridQubit(0, 0)),
-            lsp.SyndromeExtract(1, rounds=7).on(cirq.GridQubit(1, 0)),
+            lcp.SyndromeExtract(1, rounds=7).on(cirq.GridQubit(1, 0)),
         ],
     )
     expected_num_physical_qubits = 98  # 2 * (2 * d**2 - 1)
