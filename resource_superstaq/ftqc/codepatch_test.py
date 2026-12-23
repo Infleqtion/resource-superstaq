@@ -18,7 +18,7 @@ import pytest
 from qldpc import codes
 
 import resource_superstaq.ftqc.codepatch as codepatch
-import resource_superstaq.ftqc.lattice_surgery_primitives as lsp
+import resource_superstaq.ftqc.logical_code_primitives as lcp
 
 
 def test_logical_qubit() -> None:
@@ -172,7 +172,7 @@ def test_code_patch_requires_distance() -> None:
 @pytest.mark.parametrize("d", (3, 5, 7))
 def test_surface_code_patch_counts_match_legacy(d: int) -> None:
     patch = codepatch.RotatedSurfaceCodePatch(patch_id=d, d=d)
-    legacy_patch = lsp.RotatedCodePatch(d)
+    legacy_patch = lcp.RotatedCodePatch(d)
 
     assert patch.d == legacy_patch.d
     assert patch.num_data_qubits == legacy_patch.num_data_qubits
