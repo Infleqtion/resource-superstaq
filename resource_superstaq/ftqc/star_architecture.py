@@ -19,15 +19,26 @@ from functools import cached_property
 import cirq
 import cirq_superstaq as css
 import qldpc
+import sympy
 
 import resource_superstaq.ftqc.architecture as arch
 import resource_superstaq.ftqc.logical_code_primitives as lcp
 import resource_superstaq.typing as rst
 
 
+def _fixed_bicycle_chain_code() -> qldpc.codes.quantum.BBCode:
+    """Construct the BB code using the polynomial in https://arxiv.org/abs/2606.25011."""
+    x, y = sympy.Symbol("x"), sympy.Symbol("y")
+    orders = {x: 4, y: 7}
+    poly_a = 1 + y**3 + x * y**2 + x * y**4
+    poly_b = 1 + y**-3 + x**-1 * y**-2 + x**-1 * y**-4
+    code = qldpc.codes.BBCode(orders, poly_a, poly_b)
+    return code
+
+
 class BicycleChainArchitecture(arch.Architecture):
     """Bicycle Chain Architecture based on https://arxiv.org/pdf/2606.25011.
-    The cost model assumes the [[14l, 2l, 6]] bicycle chain
+    The cost model assumes the [[56, 8, 6]] bicycle chain
     code family and is not intended for arbitrary BB codes.
 
     This model does not currently account for physical move sequences within an atom array.
@@ -53,12 +64,12 @@ class BicycleChainArchitecture(arch.Architecture):
 
     def __init__(
         self,
-        code: qldpc.codes.quantum.BBCode,
         syndrome_rounds: int = 1,
         state_prep_repetition: int = 1,
     ):
         self.syndrome_rounds = syndrome_rounds
         self.state_prep_repetition = state_prep_repetition
+        code = _fixed_bicycle_chain_code()
         super().__init__(code, distance_to_use=6)
         self._primitives = cirq.Gateset(
             lcp.BlockCNOT,

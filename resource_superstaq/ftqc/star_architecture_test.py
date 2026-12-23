@@ -16,8 +16,6 @@ import typing
 import cirq
 import cirq_superstaq as css
 import pytest
-import qldpc
-import sympy
 
 import resource_superstaq.ftqc.estimate as est
 import resource_superstaq.ftqc.layout as lyt
@@ -27,22 +25,8 @@ import resource_superstaq.typing as rst
 
 
 @pytest.fixture
-def bb_code() -> qldpc.codes.BBCode:
-    x, y = sympy.Symbol("x"), sympy.Symbol("y")
-    poly_a = 1 + y**3 + x * y**2 + x * y**4
-    poly_b = 1 + y**4 + x**3 * y**5 + x**3 * y**3
-    code = qldpc.codes.BBCode({x: 4, y: 7}, poly_a, poly_b)
-
-    assert len(code) == 56
-    assert code.dimension == 8
-
-    return code
-
-
-@pytest.fixture
-def bicycle_architecture(bb_code: qldpc.codes.quantum.BBCode) -> star.BicycleChainArchitecture:
+def bicycle_architecture() -> star.BicycleChainArchitecture:
     return star.BicycleChainArchitecture(
-        code=bb_code,
         syndrome_rounds=1,
         state_prep_repetition=1,
     )
@@ -167,12 +151,8 @@ def test_bicycle_reset_cost(
 
 
 @pytest.mark.parametrize("repetitions", (1, 3))
-def test_rz_prep_cost(
-    bb_code: qldpc.codes.BBCode,
-    repetitions: int,
-) -> None:
+def test_rz_prep_cost(repetitions: int) -> None:
     arc = star.BicycleChainArchitecture(
-        code=bb_code,
         syndrome_rounds=1,
         state_prep_repetition=repetitions,
     )
@@ -208,14 +188,8 @@ def test_rz_prep_cost(
 
 
 @pytest.mark.parametrize("rounds", (1, 3))
-def test_syndrome_round_scaling(
-    bb_code: qldpc.codes.BBCode,
-    rounds: int,
-) -> None:
-    arc = star.BicycleChainArchitecture(
-        code=bb_code,
-        syndrome_rounds=rounds,
-    )
+def test_syndrome_round_scaling(rounds: int) -> None:
+    arc = star.BicycleChainArchitecture(syndrome_rounds=rounds)
 
     op = lcp.BlockSyndromeExtract(8).on(*cirq.LineQubit.range(8))
 
