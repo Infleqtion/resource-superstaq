@@ -34,7 +34,7 @@ if TYPE_CHECKING:
     from resource_superstaq.ftqc.architecture import Architecture
     from resource_superstaq.typing import GateKey
 
-from . import lattice_surgery_primitives as lsp
+from . import logical_code_primitives as lcp
 from .layout import Layout, MovementDistillery, MovementLayout
 
 # IMPORTANT NOTES
@@ -110,12 +110,12 @@ def replace_cirq_op(
         path_patches = layout.route_cnot(ctrl, trgt)
         num_qubits = len(path_patches)
         return [
-            lsp.Merge(num_qubits=num_qubits - 1, smooth=True).on(*path_patches[:-1]),
-            lsp.Split(partitions=[1, len(path_patches[:-1]) - 1], smooth=True).on(
+            lcp.Merge(num_qubits=num_qubits - 1, smooth=True).on(*path_patches[:-1]),
+            lcp.Split(partitions=[1, len(path_patches[:-1]) - 1], smooth=True).on(
                 *path_patches[:-1],
             ),
-            lsp.Merge(num_qubits=num_qubits - 1, smooth=False).on(*path_patches[1:]),
-            lsp.Split(partitions=[1] * (len(path_patches[1:])), smooth=False).on(*path_patches[1:]),
+            lcp.Merge(num_qubits=num_qubits - 1, smooth=False).on(*path_patches[1:]),
+            lcp.Split(partitions=[1] * (len(path_patches[1:])), smooth=False).on(*path_patches[1:]),
         ]
     if _requires_resource(op, transversal_cnot):
         return teleport_resource(op, layout, dynamic)
@@ -139,21 +139,21 @@ def teleport_resource(
     correction: cirq.Gate | list[cirq.Operation]
     if distil_t:
         ftype = "t"
-        prep_gate = lsp.Distil("T")
-        correction = lsp.ResourceCorrection("T") if dynamic else cirq.S
+        prep_gate = lcp.Distil("T")
+        correction = lcp.ResourceCorrection("T") if dynamic else cirq.S
     elif cultivate_t:
         ftype = "t"
-        prep_gate = lsp.Cultivate(pi / 4)
-        correction = lsp.ResourceCorrection("T") if dynamic else cirq.S
+        prep_gate = lcp.Cultivate(pi / 4)
+        correction = lcp.ResourceCorrection("T") if dynamic else cirq.S
     elif cultivate_s:
         ftype = "s"
-        prep_gate = lsp.Cultivate(pi / 2)
+        prep_gate = lcp.Cultivate(pi / 2)
         correction = cirq.Z
     elif distil_ccz:
         ftype = "ccz"
-        prep_gate = lsp.Distil("CCZ")
+        prep_gate = lcp.Distil("CCZ")
         if dynamic:
-            correction = lsp.ResourceCorrection("CCZ")
+            correction = lcp.ResourceCorrection("CCZ")
         else:
             correction = [
                 *cirq.H.on_each(*op.qubits),
@@ -233,15 +233,15 @@ def handle_idling(
     total = len(circuit)
     tstart = time.time()
 
-    se = lsp.SyndromeExtract(1, rounds)
+    se = lcp.SyndromeExtract(1, rounds)
 
     def _map_fn(moment: cirq.Moment, moment_idx: int) -> cirq.Moment | Sequence[cirq.Moment]:
         if verbose > 0:
             knock_off_tqdm(moment_idx=moment_idx, total=total, tstart=tstart, message="Idling:")
-        if all(isinstance(gate.gate, (css.Barrier, lsp.Split)) for gate in moment):
+        if all(isinstance(gate.gate, (css.Barrier, lcp.Split)) for gate in moment):
             return moment
         if moment_idx == 0 or sum(
-            isinstance(gate.gate, lsp.SyndromeExtract) for gate in moment
+            isinstance(gate.gate, lcp.SyndromeExtract) for gate in moment
         ) == len(non_ancillas):
             # This is stateprep or a moment equivalent to idling, so we do not need to add idling
             return moment
@@ -273,15 +273,15 @@ def post_op_syndrome_extraction(
     ops_to_correct = [
         cirq.CNOT,
         cirq.S,
-        lsp.ResourceCorrection("T"),
-        lsp.ResourceCorrection("CCZ"),
+        lcp.ResourceCorrection("T"),
+        lcp.ResourceCorrection("CCZ"),
         # cirq.X,
         # cirq.Z,
     ]
     if movement:
         ops_to_correct.append(cirq.H)
 
-    syndrome_extract = lsp.SyndromeExtract(1, rounds)
+    syndrome_extract = lcp.SyndromeExtract(1, rounds)
     barrier = css.barrier(*sorted(circuit.all_qubits()))
 
     total = len(circuit)
@@ -459,7 +459,7 @@ def ft_compile(
     # Handling State Prep
     # In a more optimized world this could happen the moment before the first logical operation
     logical_qubits = [node for node in G.nodes if G.nodes[node]["patch_type"] == "data"]
-    state_prep = cirq.Circuit(lsp.SyndromeExtract(1, rounds=arc.rounds).on_each(*logical_qubits))
+    state_prep = cirq.Circuit(lcp.SyndromeExtract(1, rounds=arc.rounds).on_each(*logical_qubits))
     if with_barriers:
         state_prep += css.barrier(*sorted(circuit.all_qubits()))
     circuit = state_prep + circuit
