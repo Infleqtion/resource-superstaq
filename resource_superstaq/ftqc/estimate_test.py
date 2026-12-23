@@ -182,11 +182,24 @@ def test_parallel_circuit_cost(
     # Test count and time agree
     circuit_forward = cirq.Circuit(cirq.Moment(cirq.measure(qubit_a), cirq.reset(qubit_b)))
     circuit_reverse = cirq.Circuit(cirq.Moment(cirq.reset(qubit_a), cirq.measure(qubit_b)))
-    forward_time_from_parallel_cost = lattice_estimator.arc.total_time(lattice_estimator.parallel_circuit_cost(circuit_forward, layout=column_layout))
-    forward_time_from_parallel_time = lattice_estimator.parallel_circuit_time(circuit_forward, layout=column_layout)
-    backward_time_from_parallel_cost = lattice_estimator.arc.total_time(lattice_estimator.parallel_circuit_cost(circuit_reverse, layout=column_layout))
-    backward_time_from_parallel_time = lattice_estimator.parallel_circuit_time(circuit_reverse, layout=column_layout)
-    assert forward_time_from_parallel_cost == forward_time_from_parallel_time == backward_time_from_parallel_cost == backward_time_from_parallel_time
+    forward_time_from_parallel_cost = lattice_estimator.arc.total_time(
+        lattice_estimator.parallel_circuit_cost(circuit_forward, layout=column_layout)
+    )
+    forward_time_from_parallel_time = lattice_estimator.parallel_circuit_time(
+        circuit_forward, layout=column_layout
+    )
+    backward_time_from_parallel_cost = lattice_estimator.arc.total_time(
+        lattice_estimator.parallel_circuit_cost(circuit_reverse, layout=column_layout)
+    )
+    backward_time_from_parallel_time = lattice_estimator.parallel_circuit_time(
+        circuit_reverse, layout=column_layout
+    )
+    assert (
+        forward_time_from_parallel_cost
+        == forward_time_from_parallel_time
+        == backward_time_from_parallel_cost
+        == backward_time_from_parallel_time
+    )
 
 
 def test_self_returns(
@@ -385,7 +398,6 @@ def test_physical_qubit_count(lattice_estimator: est.ResourceEstimator) -> None:
     expected_num_physical_qubits = 98  # 2 * (2 * d**2 - 1)
     num_physical_qubits = lattice_estimator.physical_qubits(test_circuit)
     assert num_physical_qubits == expected_num_physical_qubits
-
 
 
 def local_pauli(pauli: cirq.Pauli, qubit_index: int = 0) -> cirq.PauliString[cirq.LineQubit]:
