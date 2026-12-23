@@ -179,6 +179,28 @@ def test_parallel_circuit_cost(
         cirq.PhasedXZGate: 2,
     }
 
+    # Test count and time agree
+    circuit_forward = cirq.Circuit(cirq.Moment(cirq.measure(qubit_a), cirq.reset(qubit_b)))
+    circuit_reverse = cirq.Circuit(cirq.Moment(cirq.reset(qubit_a), cirq.measure(qubit_b)))
+    forward_time_from_parallel_cost = lattice_estimator.arc.total_time(
+        lattice_estimator.parallel_circuit_cost(circuit_forward, layout=column_layout)
+    )
+    forward_time_from_parallel_time = lattice_estimator.parallel_circuit_time(
+        circuit_forward, layout=column_layout
+    )
+    backward_time_from_parallel_cost = lattice_estimator.arc.total_time(
+        lattice_estimator.parallel_circuit_cost(circuit_reverse, layout=column_layout)
+    )
+    backward_time_from_parallel_time = lattice_estimator.parallel_circuit_time(
+        circuit_reverse, layout=column_layout
+    )
+    assert (
+        forward_time_from_parallel_cost
+        == forward_time_from_parallel_time
+        == backward_time_from_parallel_cost
+        == backward_time_from_parallel_time
+    )
+
 
 def test_self_returns(
     movement_estimator: est.ResourceEstimator, lattice_estimator: est.ResourceEstimator
