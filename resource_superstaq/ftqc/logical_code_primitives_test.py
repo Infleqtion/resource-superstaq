@@ -395,6 +395,7 @@ def test_block_primitives() -> None:
 
     assert hash(lcp.BlockH(8)) == hash(lcp.BlockH(8))
     assert lcp.BlockMeasure(8, "X") != lcp.BlockMeasure(8, "Z")
+    assert cirq.is_measurement(lcp.BlockMeasure(8))
 
     assert cirq.num_qubits(lcp.BlockReset(8)) == 8
     assert cirq.num_qubits(lcp.BlockMeasure(8)) == 8

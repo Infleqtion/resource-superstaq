@@ -20,6 +20,7 @@ from resource_superstaq.ftqc.architecture import (
     Superconductor,
     SurfaceArchitecture,
 )
+from resource_superstaq.ftqc.bc_star_architecture import BicycleChainArchitecture
 from resource_superstaq.ftqc.codepatch import (
     CodePatch,
     CSSCodePatch,

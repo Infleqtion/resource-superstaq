@@ -17,10 +17,10 @@ import cirq
 import cirq_superstaq as css
 import pytest
 
+import resource_superstaq.ftqc.bc_star_architecture as star
 import resource_superstaq.ftqc.estimate as est
 import resource_superstaq.ftqc.layout as lyt
 import resource_superstaq.ftqc.logical_code_primitives as lcp
-import resource_superstaq.ftqc.star_architecture as star
 import resource_superstaq.typing as rst
 
 
@@ -34,6 +34,13 @@ def bicycle_architecture() -> star.BicycleChainArchitecture:
 
 def test_expected_name(bicycle_architecture: star.BicycleChainArchitecture) -> None:
     assert bicycle_architecture.__name__ == "BicycleChainSTAR"
+
+
+def test_rounds_matches() -> None:
+    one_round = star.BicycleChainArchitecture(syndrome_rounds=1)
+    two_rounds = star.BicycleChainArchitecture(syndrome_rounds=2)
+    assert one_round.rounds == 1
+    assert two_rounds.rounds == 2
 
 
 def test_bicycle_clifford_costs(
