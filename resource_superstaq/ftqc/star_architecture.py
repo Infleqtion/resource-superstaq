@@ -97,6 +97,10 @@ class BicycleChainArchitecture(arch.Architecture):
             css.MovementGate: self.move_cost,
         }
 
+    @property
+    def rounds(self) -> int:
+        return self.syndrome_rounds
+
     @cached_property
     def _cnot_cost(self) -> rst.CostDict:
         data_qubits = len(self._code)

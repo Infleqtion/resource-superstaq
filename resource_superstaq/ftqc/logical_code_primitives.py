@@ -549,6 +549,9 @@ class BlockMeasure(BlockGate):
         self.basis = basis
         super().__init__(num_logical_qubits)
 
+    def _is_measurement_(self) -> bool:
+        return True
+
     def __str__(self) -> str:
         return f"BlockMeasure({self.num_logical_qubits}, {self.basis})"
 
