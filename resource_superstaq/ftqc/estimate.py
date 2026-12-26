@@ -16,7 +16,7 @@ from __future__ import annotations
 import collections
 import typing
 import warnings
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 import cirq
@@ -31,6 +31,17 @@ if typing.TYPE_CHECKING:  # pragma: no cover
 from resource_superstaq.typing import _require_gate_operation
 
 warnings.filterwarnings("ignore", category=RuntimeWarning)
+
+
+def _select_critical_qubit(
+    qubit_times: Mapping[cirq.Qid, float], qubits: Iterable[cirq.Qid]
+) -> cirq.Qid:
+    """Selects the qubit with the latest time, breaking ties by qubit order.
+
+    The smallest qubit in Cirq's qubit ordering wins a tie. This keeps the selected
+    critical path independent of the order in which qubits are supplied.
+    """
+    return min(qubits, key=lambda qubit: (-qubit_times[qubit], qubit))
 
 
 class ResourceEstimator:
@@ -90,7 +101,8 @@ class ResourceEstimator:
         self, circuit: cirq.Circuit, layout: Layout, verbose: int = 0
     ) -> list[cirq.Operation]:
         """Returns the circuit's critical path in terms of the logical primitive operations
-        Is very slow and expensive
+        Is very slow and expensive. Ties between equal-time paths are resolved in favor
+        of the smallest qubit in Cirq's qubit ordering.
         """
         warnings.warn(
             "This function can be very expensive.\nFor physical operations or circuit time, use `parallel_circuit_cost` or `parallel_circuit_time`, respectively.",
@@ -108,7 +120,7 @@ class ResourceEstimator:
         ):
             op_qubits = op.qubits
             # This qubit currently has the longest path
-            big_qubit = max(op_qubits, key=qubit_times.__getitem__)
+            big_qubit = _select_critical_qubit(qubit_times, op_qubits)
             big_path = qubit_paths[big_qubit]
             big_time = qubit_times[big_qubit]
             big_path.append(op)
@@ -116,7 +128,7 @@ class ResourceEstimator:
             for qubit in op_qubits:
                 qubit_paths[qubit] = big_path.copy()
                 qubit_times[qubit] = big_time
-        critical_qubit = max(qubit_times, key=qubit_times.__getitem__)
+        critical_qubit = _select_critical_qubit(qubit_times, qubit_times)
         critical_path = qubit_paths[critical_qubit]
         return critical_path
 
@@ -126,7 +138,10 @@ class ResourceEstimator:
         layout: Layout,
         verbose: int = 0,
     ) -> GateCounts:
-        """Estimation of the physical operations in critical path of the input circuit according to the most expensive operation per moment"""
+        """Estimation of the physical operations in critical path of the input circuit according to the most expensive operation per moment
+        Ties between equal-time paths are resolved in favor of the smallest qubit in
+        Cirq's qubit ordering.
+        """
         qubit_paths: dict[cirq.Qid, collections.Counter[GateKey]] = {
             qubit: collections.Counter() for qubit in circuit.all_qubits()
         }
@@ -137,7 +152,7 @@ class ResourceEstimator:
         ):
             op_qubits = op.qubits
             # This qubit currently has the longest path
-            big_qubit = max(op_qubits, key=qubit_times.__getitem__)
+            big_qubit = _select_critical_qubit(qubit_times, op_qubits)
             big_time = qubit_times[big_qubit] + self.arc.op_time(op, layout=layout)
             big_path = qubit_paths[big_qubit] + collections.Counter(
                 self.arc.moment_cost(op, layout=layout)
@@ -146,7 +161,7 @@ class ResourceEstimator:
                 qubit_paths[qubit] = big_path
                 qubit_times[qubit] = big_time
 
-        big_qubit = max(qubit_times, key=qubit_times.__getitem__)
+        big_qubit = _select_critical_qubit(qubit_times, qubit_times)
         big_path = qubit_paths[big_qubit]
 
         return big_path
