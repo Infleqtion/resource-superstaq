@@ -202,6 +202,113 @@ def test_parallel_circuit_cost(
     )
 
 
+def test_parallel_circuit_cost_tie_breaking(movement_estimator: est.ResourceEstimator) -> None:
+    q0, q1 = cirq.LineQubit.range(2)
+    q_small, q_large = cirq.GridQubit(0, 1), cirq.GridQubit(1, 0)
+
+    gate_times: dict[cirq.Gate, float] = {
+        cirq.H: 10.0,
+        cirq.X: 10.0,
+        cirq.Y: 20.0,
+        cirq.CZ: 1.0,
+    }
+    gate_moment_costs: dict[cirq.Gate, dict[GateKey, int]] = {
+        cirq.H: {cirq.H: 1},
+        cirq.X: {cirq.X: 2},
+        cirq.Y: {cirq.Y: 3},
+        cirq.CZ: {cirq.CZ: 1},
+    }
+
+    def fake_op_time(op: cirq.Operation, **_: object) -> float:
+        assert isinstance(op, cirq.GateOperation)
+        return gate_times[op.gate]
+
+    def fake_moment_cost(op: cirq.Operation, **_: object) -> dict[GateKey, int]:
+        assert isinstance(op, cirq.GateOperation)
+        return gate_moment_costs[op.gate]
+
+    with mock.patch.object(movement_estimator.arc, "op_time", side_effect=fake_op_time):
+        with mock.patch.object(movement_estimator.arc, "moment_cost", side_effect=fake_moment_cost):
+            # When two paths have equal duration before a two-qubit operation, the path on
+            # the smaller qubit is selected regardless of the operation's qubit order.
+            join_circuit = cirq.Circuit(
+                cirq.Moment(cirq.H(q0), cirq.X(q1)),
+                cirq.Moment(cirq.CZ(q0, q1)),
+            )
+            reversed_join_circuit = cirq.Circuit(
+                cirq.Moment(cirq.X(q1), cirq.H(q0)),
+                cirq.Moment(cirq.CZ(q1, q0)),
+            )
+            layout = lyt.Column(join_circuit)
+            expected_join_cost = {cirq.H: 1, cirq.CZ: 1}
+            assert (
+                movement_estimator.parallel_circuit_cost(join_circuit, layout=layout)
+                == expected_join_cost
+            )
+            assert (
+                movement_estimator.parallel_circuit_cost(reversed_join_circuit, layout=layout)
+                == expected_join_cost
+            )
+
+            # Equal-time paths on separate qubits are resolved in favor of the smaller qubit.
+            tie_circuit = cirq.Circuit(cirq.Moment(cirq.X(q_small), cirq.H(q_large)))
+            assert movement_estimator.parallel_circuit_cost(
+                tie_circuit, layout=lyt.Column(tie_circuit)
+            ) == {cirq.X: 2}
+
+            # Longer paths still win over smaller qubits.
+            unequal_circuit = cirq.Circuit(cirq.Moment(cirq.H(q_small), cirq.Y(q_large)))
+            assert movement_estimator.parallel_circuit_cost(
+                unequal_circuit, layout=lyt.Column(unequal_circuit)
+            ) == {cirq.Y: 3}
+
+
+def test_critical_path_tie_breaking(movement_estimator: est.ResourceEstimator) -> None:
+    q0, q1 = cirq.LineQubit.range(2)
+    q_small, q_large = cirq.GridQubit(0, 1), cirq.GridQubit(1, 0)
+
+    gate_times: dict[cirq.Gate, float] = {
+        cirq.H: 10.0,
+        cirq.X: 10.0,
+        cirq.Y: 20.0,
+        cirq.CZ: 1.0,
+    }
+
+    def fake_op_time(op: cirq.Operation, **_: object) -> float:
+        assert isinstance(op, cirq.GateOperation)
+        return gate_times[op.gate]
+
+    with mock.patch.object(movement_estimator.arc, "op_time", side_effect=fake_op_time):
+        with pytest.warns(UserWarning, match="very expensive"):
+            join_circuit = cirq.Circuit(
+                cirq.Moment(cirq.H(q0), cirq.X(q1)),
+                cirq.Moment(cirq.CZ(q0, q1)),
+            )
+            reversed_join_circuit = cirq.Circuit(
+                cirq.Moment(cirq.X(q1), cirq.H(q0)),
+                cirq.Moment(cirq.CZ(q1, q0)),
+            )
+            layout = lyt.Column(join_circuit)
+            assert movement_estimator.critical_path(join_circuit, layout=layout) == [
+                cirq.H(q0),
+                cirq.CZ(q0, q1),
+            ]
+            assert movement_estimator.critical_path(reversed_join_circuit, layout=layout) == [
+                cirq.H(q0),
+                cirq.CZ(q1, q0),
+            ]
+
+            tie_circuit = cirq.Circuit(cirq.Moment(cirq.X(q_small), cirq.H(q_large)))
+            assert movement_estimator.critical_path(
+                tie_circuit, layout=lyt.Column(tie_circuit)
+            ) == [cirq.X(q_small)]
+
+            unequal_circuit = cirq.Circuit(cirq.Moment(cirq.H(q_small), cirq.Y(q_large)))
+            assert movement_estimator.critical_path(
+                unequal_circuit, layout=lyt.Column(unequal_circuit)
+            ) == [cirq.Y(q_large)]
+
+
 def test_self_returns(
     movement_estimator: est.ResourceEstimator, lattice_estimator: est.ResourceEstimator
 ) -> None:
