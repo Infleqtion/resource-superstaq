@@ -23,19 +23,19 @@ import cirq
 
 def custom_resolver(cirq_type: str) -> type[cirq.Gate] | None:
     """Tells cirq.json how to deserialize custom gates"""
-    if cirq_type == "lsp.Merge":
+    if cirq_type == "lcp.Merge":
         return Merge
-    if cirq_type == "lsp.Split":
+    if cirq_type == "lcp.Split":
         return Split
-    if cirq_type == "lsp.SyndromeExtract":
+    if cirq_type == "lcp.SyndromeExtract":
         return SyndromeExtract
-    if cirq_type == "lsp.Cultivate":
+    if cirq_type == "lcp.Cultivate":
         return Cultivate
-    if cirq_type == "lsp.ErrorCorrect":
+    if cirq_type == "lcp.ErrorCorrect":
         return ErrorCorrect
-    if cirq_type == "lsp.Distil":
+    if cirq_type == "lcp.Distil":
         return Distil
-    if cirq_type == "lsp.ResourceCorrection":
+    if cirq_type == "lcp.ResourceCorrection":
         return ResourceCorrection
     return None
 
@@ -72,11 +72,11 @@ class Merge(cirq.Gate):
         return {"num_qubits": self._num_qubits, "smooth": self._smooth}
 
     def __repr__(self) -> str:
-        return f"lsp.Merge(num_qubits={self._num_qubits}, smooth={self._smooth})"
+        return f"lcp.Merge(num_qubits={self._num_qubits}, smooth={self._smooth})"
 
     @classmethod
     def _json_namespace_(cls) -> str:
-        return "lsp"
+        return "lcp"
 
     def _value_equality_values_(self) -> tuple[int, bool]:
         return self._num_qubits, self._smooth
@@ -118,11 +118,11 @@ class Split(cirq.Gate):
         return {"smooth": self._smooth, "partitions": self._partitions}
 
     def __repr__(self) -> str:
-        return f"lsp.Split(partitions={self._partitions}, smooth={self._smooth})"
+        return f"lcp.Split(partitions={self._partitions}, smooth={self._smooth})"
 
     @classmethod
     def _json_namespace_(cls) -> str:
-        return "lsp"
+        return "lcp"
 
     def _value_equality_values_(self) -> tuple[int | bool, ...]:
         return *self._partitions, self._smooth
@@ -155,11 +155,11 @@ class SyndromeExtract(cirq.Gate):  # For now we are sort of ignoring the "buffer
         return {"num_qubits": self._num_qubits, "rounds": self._rounds}
 
     def __repr__(self) -> str:
-        return f"lsp.SyndromeExtract(num_qubits={self._num_qubits}, rounds={self._rounds})"
+        return f"lcp.SyndromeExtract(num_qubits={self._num_qubits}, rounds={self._rounds})"
 
     @classmethod
     def _json_namespace_(cls) -> str:
-        return "lsp"
+        return "lcp"
 
     def _value_equality_values_(self) -> tuple[int, int]:
         return self._num_qubits, self._rounds
@@ -188,11 +188,11 @@ class ErrorCorrect(cirq.Gate):
         return {"num_qubits": self._num_qubits}
 
     def __repr__(self) -> str:
-        return f"lsp.ErrorCorrect(num_qubits={self._num_qubits})"
+        return f"lcp.ErrorCorrect(num_qubits={self._num_qubits})"
 
     @classmethod
     def _json_namespace_(cls) -> str:
-        return "lsp"
+        return "lcp"
 
     def _value_equality_values_(self) -> int:
         return self._num_qubits
@@ -225,11 +225,11 @@ class Cultivate(cirq.Gate):
         return {"theta": self._theta}
 
     def __repr__(self) -> str:
-        return f"lsp.Cultivate(theta={self._theta})"
+        return f"lcp.Cultivate(theta={self._theta})"
 
     @classmethod
     def _json_namespace_(cls) -> str:
-        return "lsp"
+        return "lcp"
 
     def _value_equality_values_(self) -> float:
         return self._theta
@@ -262,11 +262,11 @@ class Distil(cirq.Gate):
         return {"resource": self._resource}
 
     def __repr__(self) -> str:
-        return f"lsp.Distil({self._resource})"
+        return f"lcp.Distil({self._resource})"
 
     @classmethod
     def _json_namespace_(cls) -> str:
-        return "lsp"
+        return "lcp"
 
     def _value_equality_values_(self) -> str:
         return self._resource
@@ -294,11 +294,11 @@ class ResourceCorrection(cirq.Gate):
         return {"resource": self._resource}
 
     def __repr__(self) -> str:
-        return f"lsp.ResourceCorrection({self._resource})"
+        return f"lcp.ResourceCorrection({self._resource})"
 
     @classmethod
     def _json_namespace_(cls) -> str:
-        return "lsp"
+        return "lcp"
 
     def _value_equality_values_(self) -> str:
         return self._resource
