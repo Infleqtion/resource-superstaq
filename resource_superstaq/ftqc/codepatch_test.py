@@ -18,7 +18,7 @@ import pytest
 from qldpc import codes
 
 from . import codepatch as cpa
-from . import lattice_surgery_primitives as lsp
+from . import logical_code_primitives as lcp
 
 
 @pytest.mark.parametrize(
@@ -205,7 +205,7 @@ def test_code_patch_requires_distance() -> None:
 @pytest.mark.parametrize("d", (3, 5, 7))
 def test_surface_code_patch_counts_match_legacy(d: int) -> None:
     patch = cpa.RotatedSurfaceCodePatch(patch_id=d, d=d)
-    legacy_patch = lsp.RotatedCodePatch(d)
+    legacy_patch = lcp.RotatedCodePatch(d)
 
     assert patch.d == legacy_patch.d
     assert patch.num_data_qubits == legacy_patch.num_data_qubits

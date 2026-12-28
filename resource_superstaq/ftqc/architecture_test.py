@@ -23,8 +23,8 @@ import qldpc
 
 import resource_superstaq.ftqc.architecture as arch
 import resource_superstaq.ftqc.codepatch as codepatch
-import resource_superstaq.ftqc.lattice_surgery_primitives as lsp
 import resource_superstaq.ftqc.layout as lyt
+import resource_superstaq.ftqc.logical_code_primitives as lcp
 from resource_superstaq.ftqc.distil import ccz_8_to_1, distil_15_to_1
 from resource_superstaq.ftqc.stim_functions import cultivate
 from resource_superstaq.typing import GateCounts, _require_gate_operation
@@ -76,7 +76,7 @@ def test_architecture_exceptions(
 
     # Test other exceptions
     with pytest.raises(ValueError, match="Cultivation cost"):
-        bad_cult = arch._require_gate_operation(lsp.Cultivate(1).on(cirq.GridQubit(0, 0)))
+        bad_cult = arch._require_gate_operation(lcp.Cultivate(1).on(cirq.GridQubit(0, 0)))
         _ = lattice_architecture.cultivate_cost(bad_cult)
     with pytest.raises(TypeError, match="instances of cirq.GridQubit"):
         bad_move = arch._require_gate_operation(
@@ -105,7 +105,7 @@ def test_architecture_rejects_even_code_distance() -> None:
 def _legacy_surface_syndrome_cost(
     d: int, rounds: int, num_logical_qubits: int
 ) -> dict[str, GateCounts]:
-    patch = lsp.RotatedCodePatch(d)
+    patch = lcp.RotatedCodePatch(d)
     gate_cost: GateCounts = {
         cirq.CZ: (patch.total_x_syndrome_cnots() + patch.total_z_syndrome_cnots())
         * num_logical_qubits
@@ -149,7 +149,7 @@ def test_architecture_syndrome_counts_match_legacy(
     num_logical_qubits = 2
     architecture = architecture_type(d=d, syndrome_rounds=rounds)
     qubits = cirq.LineQubit.range(num_logical_qubits)
-    operation = lsp.SyndromeExtract(num_logical_qubits, rounds).on(*qubits)
+    operation = lcp.SyndromeExtract(num_logical_qubits, rounds).on(*qubits)
     expected = _legacy_surface_syndrome_cost(d, rounds, num_logical_qubits)
 
     if movement_moments_per_round:
@@ -164,7 +164,7 @@ def test_architecture_syndrome_counts_match_legacy(
 def test_inplace_exact(lattice_architecture: arch.DefaultLattice) -> None:
     # TODO: Brainstorm a better way to test this feature
     actual_op_cost = lattice_architecture.cultivate_cost(
-        arch._require_gate_operation(lsp.Cultivate(pi / 2).on(cirq.GridQubit(0, 0))),
+        arch._require_gate_operation(lcp.Cultivate(pi / 2).on(cirq.GridQubit(0, 0))),
     )
     # Tests that the parallel gates are counted correctly
     se_moment_cost = collections.Counter(
@@ -210,7 +210,7 @@ def test_movement_gate_costs(d: int) -> None:
 
     # Check Cultivate
 
-    op = lsp.Cultivate(pi / 4).on(qubit_a)
+    op = lcp.Cultivate(pi / 4).on(qubit_a)
     if d < 7:
         with pytest.warns(UserWarning, match="Returning result for d=7"):
             cost = arc.gate_cost(op)
@@ -235,7 +235,7 @@ def test_movement_gate_costs(d: int) -> None:
     }, cost
 
     # Check Syndrome on single qubit
-    op = lsp.SyndromeExtract(1, 1).on(qubit_a)
+    op = lcp.SyndromeExtract(1, 1).on(qubit_a)
     cost = arc.gate_cost(op)
     phased_xz_gates = 2 * (
         arc.patch.total_x_check_weight()
@@ -251,7 +251,7 @@ def test_movement_gate_costs(d: int) -> None:
     }
 
     # Check Syndrome on two qubits
-    op = lsp.SyndromeExtract(2, 1).on(qubit_a, qubit_b)
+    op = lcp.SyndromeExtract(2, 1).on(qubit_a, qubit_b)
     cost = arc.gate_cost(op)
     assert cost == {
         cirq.CZ: 2 * (arc.patch.total_z_check_weight() + arc.patch.total_x_check_weight()),
@@ -264,7 +264,7 @@ def test_movement_gate_costs(d: int) -> None:
     # Check S gate
     op = cirq.S.on(qubit_a)
     cost = arc.gate_cost(op)
-    expected_cost = collections.Counter(arc.gate_cost(lsp.SyndromeExtract(1, 1).on(qubit_a)))
+    expected_cost = collections.Counter(arc.gate_cost(lcp.SyndromeExtract(1, 1).on(qubit_a)))
     expected_cost += collections.Counter(
         {cirq.CZ: (d - 1) ** 2, cirq.PhasedXZGate: d, css.MovementGate: 2}
     )
@@ -306,7 +306,7 @@ def test_lattice_gate_costs(d: int) -> None:
     )
 
     # Check Merge on two qubits
-    op = lsp.Merge(2, smooth=True).on(qubit_a, qubit_b)
+    op = lcp.Merge(2, smooth=True).on(qubit_a, qubit_b)
     cost = arc.gate_cost(op)
     expected_cz_cost = d * (
         2 * (d - 1) ** 2 * 4 + 2 * (3 * (d // 2)) * 2 + 1 * (2 * (d - 1)) * 4 + 1 * 2 * 2
@@ -343,7 +343,7 @@ def test_lattice_gate_costs(d: int) -> None:
     assert cost[cirq.PhasedXZGate] == expected_single_qubit_cost
 
     # Check Merge on three qubits
-    op = lsp.Merge(3, smooth=True).on(qubit_a, qubit_b, qubit_c)
+    op = lcp.Merge(3, smooth=True).on(qubit_a, qubit_b, qubit_c)
     cost = arc.gate_cost(op)
     expected_cz_cost += d * (4 * (d - 1) ** 2 + 4 * (d - 1) * 2 + +2 * (d // 2) * 2 + 4)
     expected_measurement_cost += d * ((d - 1) ** 2 + (d - 1) * 2 + 2 * (d // 2) + 2)
@@ -361,7 +361,7 @@ def test_lattice_gate_costs(d: int) -> None:
     assert cost[cirq.PhasedXZGate] == expected_single_qubit_cost
 
     # Check Split
-    op = lsp.Split([1, 1], smooth=True).on(qubit_a, qubit_b)
+    op = lcp.Split([1, 1], smooth=True).on(qubit_a, qubit_b)
     cost = arc.gate_cost(op)
     expected_cost: GateCounts = {
         cirq.MeasurementGate: 2 * arc.d + 1,
@@ -369,14 +369,14 @@ def test_lattice_gate_costs(d: int) -> None:
     }
     assert cost == expected_cost
 
-    op = lsp.Split([1, 1], smooth=False).on(qubit_a, qubit_b)
+    op = lcp.Split([1, 1], smooth=False).on(qubit_a, qubit_b)
     cost = arc.gate_cost(op)
     expected_cost = {cirq.MeasurementGate: 2 * d + 1}
     assert cost == expected_cost
 
     # Check Cultivate
 
-    op = lsp.Cultivate(pi / 4).on(qubit_a)
+    op = lcp.Cultivate(pi / 4).on(qubit_a)
     cost = arc.gate_cost(op)
     if d < 7:
         with pytest.warns(UserWarning, match="Returning result for d=7"):
@@ -388,7 +388,7 @@ def test_lattice_gate_costs(d: int) -> None:
     assert expected_cost == cost
 
     # Check Syndrome Extract on one qubit
-    op = lsp.SyndromeExtract(1, arc.d).on(qubit_a)
+    op = lcp.SyndromeExtract(1, arc.d).on(qubit_a)
     cost = arc.gate_cost(op)
     full_stabilizers = (d - 1) ** 2
     partial_stabilizers = 4 * (d // 2)
@@ -451,8 +451,8 @@ def test_self_returns(
     qubit_a, qubit_b = cirq.GridQubit(0, 0), cirq.GridQubit(0, 1)
     ops_and_expectations = [
         (cirq.ResetChannel().on(qubit_a), {cirq.ResetChannel: 97}),
-        (lsp.ErrorCorrect(1).on(qubit_a), {}),
-        (lsp.ErrorCorrect(2).on(qubit_a, qubit_b), {}),
+        (lcp.ErrorCorrect(1).on(qubit_a), {}),
+        (lcp.ErrorCorrect(2).on(qubit_a, qubit_b), {}),
     ]
     for arc in movement_architecture, lattice_architecture:
         for op, expectation in ops_and_expectations:
@@ -476,7 +476,7 @@ def test_movement_moment_costs(movement_architecture: arch.DefaultMovement) -> N
     }
 
     # Check Sydrome Extraction
-    op = lsp.SyndromeExtract(1, rounds=1).on(cirq.GridQubit(0, 0))
+    op = lcp.SyndromeExtract(1, rounds=1).on(cirq.GridQubit(0, 0))
     cost = movement_architecture.moment_cost(op)
     assert cost == {
         cirq.MeasurementGate: 1,
@@ -519,7 +519,7 @@ def test_movement_moment_costs(movement_architecture: arch.DefaultMovement) -> N
     cost = movement_architecture.moment_cost(op)
     assert cost == {}
 
-    op = lsp.ErrorCorrect(1).on(cirq.GridQubit(0, 0))
+    op = lcp.ErrorCorrect(1).on(cirq.GridQubit(0, 0))
     cost = movement_architecture.moment_cost(op)
     assert cost == {}
 
@@ -530,7 +530,7 @@ def test_movement_moment_costs(movement_architecture: arch.DefaultMovement) -> N
 
 def test_lattice_moment_costs(lattice_architecture: arch.DefaultLattice) -> None:
     # Test that all primitives have correct moment costs
-    op = lsp.Cultivate(pi / 4).on(cirq.GridQubit(0, 0))
+    op = lcp.Cultivate(pi / 4).on(cirq.GridQubit(0, 0))
     cost = lattice_architecture.moment_cost(op=op)
 
     op = cirq.H.on(cirq.GridQubit(0, 0))
@@ -542,7 +542,7 @@ def test_lattice_moment_costs(lattice_architecture: arch.DefaultLattice) -> None
         cirq.ResetChannel: 2 * lattice_architecture.patch.d + 2,
     }
 
-    op = lsp.SyndromeExtract(1, lattice_architecture.patch.d).on(cirq.GridQubit(0, 0))
+    op = lcp.SyndromeExtract(1, lattice_architecture.patch.d).on(cirq.GridQubit(0, 0))
     cost = lattice_architecture.moment_cost(op)
     assert cost == {
         cirq.CZ: 4 * lattice_architecture.patch.d,
@@ -551,7 +551,7 @@ def test_lattice_moment_costs(lattice_architecture: arch.DefaultLattice) -> None
         cirq.ResetChannel: lattice_architecture.patch.d,
     }
 
-    op = lsp.Merge(2).on(cirq.GridQubit(0, 0), cirq.GridQubit(0, 1))
+    op = lcp.Merge(2).on(cirq.GridQubit(0, 0), cirq.GridQubit(0, 1))
     cost = lattice_architecture.moment_cost(op)
     assert cost == {
         cirq.CZ: 4 * lattice_architecture.patch.d,
@@ -580,11 +580,11 @@ def test_lattice_moment_costs(lattice_architecture: arch.DefaultLattice) -> None
     cost = lattice_architecture.moment_cost(op)
     assert cost == {}
 
-    op = lsp.Split([1, 1]).on(cirq.GridQubit(0, 0), cirq.GridQubit(0, 1))
+    op = lcp.Split([1, 1]).on(cirq.GridQubit(0, 0), cirq.GridQubit(0, 1))
     cost = lattice_architecture.moment_cost(op)
     assert cost == {}
 
-    op = lsp.ErrorCorrect(1).on(cirq.GridQubit(0, 0))
+    op = lcp.ErrorCorrect(1).on(cirq.GridQubit(0, 0))
     cost = lattice_architecture.moment_cost(op)
     assert cost == {}
 
@@ -612,7 +612,7 @@ def test_timing(
 
     # Confirm expected errors
     with pytest.raises(ValueError, match="Gate not recognized"):
-        movement_architecture.op_time(lsp.Merge(2).on(cirq.GridQubit(0, 0), cirq.GridQubit(0, 1)))
+        movement_architecture.op_time(lcp.Merge(2).on(cirq.GridQubit(0, 0), cirq.GridQubit(0, 1)))
     with pytest.raises(ValueError, match="Gate not recognized"):
         lattice_architecture.op_time(cirq.CNOT.on(cirq.GridQubit(0, 0), cirq.GridQubit(0, 1)))
 
@@ -651,7 +651,7 @@ def test_dual_species_with_movement() -> None:
     assert hm._cultivate_t_cost == ls._cultivate_t_cost
     assert hm._cnot_cost == mv._cnot_cost
     assert hm._measure_cost == ls._measure_cost
-    op = lsp.SyndromeExtract(1, rounds=1).on(cirq.GridQubit(0, 0))
+    op = lcp.SyndromeExtract(1, rounds=1).on(cirq.GridQubit(0, 0))
     assert hm.syndrome_extract_cost(op).moment_cost == ls.syndrome_extract_cost(op).moment_cost
     assert hm.syndrome_extract_cost(op).gate_cost == ls.syndrome_extract_cost(op).gate_cost
 
@@ -696,7 +696,7 @@ def test_mzo(fold: bool) -> None:
     dsnm = arch.DefaultLattice(d=7, syndrome_rounds=1)
 
     # Part 1: Syndrome Extraction
-    se_op = lsp.SyndromeExtract(num_qubits=1, rounds=1).on(cirq.GridQubit(0, 0))
+    se_op = lcp.SyndromeExtract(num_qubits=1, rounds=1).on(cirq.GridQubit(0, 0))
     mzo_se = mzo.syndrome_extract_cost(se_op).moment_cost
     ssm_se = ssm.syndrome_extract_cost(se_op).moment_cost
     dsnm_se = dsnm.syndrome_extract_cost(se_op).moment_cost
@@ -926,7 +926,7 @@ def test_y_cult_on_movement() -> None:
     ssm = arch.DefaultMovement(d=11)
     mzo = arch.MeasureZonesOnly(d=11)
     dsm = arch.DualSpeciesMovement(d=11)
-    op = arch._require_gate_operation(lsp.Cultivate(np.pi / 2).on(cirq.GridQubit(0, 0)))
+    op = arch._require_gate_operation(lcp.Cultivate(np.pi / 2).on(cirq.GridQubit(0, 0)))
     cost1 = ssm.cultivate_cost(op)
     cost2 = mzo.cultivate_cost(op)
     cost3 = dsm.cultivate_cost(op)
@@ -960,13 +960,13 @@ def test_distillation_cases(
     # Confirm distil_cost raises TypeError when provided wrong layout
     with pytest.raises(TypeError, match="layout must be a MovementDistillery"):
         _ = movement_architecture.distil_cost(
-            op=lsp.Distil("T").on(*cirq.LineQubit.range(31)),  # type: ignore[arg-type]
+            op=lcp.Distil("T").on(*cirq.LineQubit.range(31)),  # type: ignore[arg-type]
             layout=lyt.MovementLayout(input_circuit=distil_15_to_1()),  # type: ignore[arg-type]
         )
     # Confirm _distil_cost raises ValueError when given invalid resource
     with pytest.raises(ValueError, match="Unknown distillation resource"):
         _ = movement_architecture._distil_cost(resource="Toffoli", layout=ccz_layout)  # type: ignore[arg-type]
-    assert lsp.Distil in movement_architecture.op_cost
+    assert lcp.Distil in movement_architecture.op_cost
 
     # Make sure that distillation repetition parameter behaves as expected
     distil_once = arch.DefaultMovement(distillation_repetition=1)

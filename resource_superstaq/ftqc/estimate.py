@@ -146,8 +146,7 @@ class ResourceEstimator:
                 qubit_paths[qubit] = big_path
                 qubit_times[qubit] = big_time
 
-        big_qubit = max(op_qubits, key=qubit_times.__getitem__)
-        big_time = qubit_times[big_qubit]
+        big_qubit = max(qubit_times, key=qubit_times.__getitem__)
         big_path = qubit_paths[big_qubit]
 
         return big_path

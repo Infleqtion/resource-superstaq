@@ -41,7 +41,14 @@ from resource_superstaq.ftqc.estimate import (
     ReactionDynamics,
     ResourceEstimator,
 )
-from resource_superstaq.ftqc.lattice_surgery_primitives import (
+from resource_superstaq.ftqc.layout import (
+    Column,
+    Embedded,
+    FactorySandwich,
+    Layout,
+    MovementLayout,
+)
+from resource_superstaq.ftqc.logical_code_primitives import (
     BufferCodePatch,
     Cultivate,
     EndpointPatch,
@@ -53,13 +60,6 @@ from resource_superstaq.ftqc.lattice_surgery_primitives import (
     Split,
     SyndromeExtract,
     custom_resolver,
-)
-from resource_superstaq.ftqc.layout import (
-    Column,
-    Embedded,
-    FactorySandwich,
-    Layout,
-    MovementLayout,
 )
 from resource_superstaq.ftqc.stim_functions import (
     STR2GATE,

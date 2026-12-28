@@ -18,8 +18,8 @@ import pytest
 
 from resource_superstaq.ftqc.architecture import DefaultMovement
 from resource_superstaq.ftqc.distil import distil_15_to_1, precompute_distil_cost
-from resource_superstaq.ftqc.lattice_surgery_primitives import Cultivate
 from resource_superstaq.ftqc.layout import MovementDistillery
+from resource_superstaq.ftqc.logical_code_primitives import Cultivate
 
 
 def test_15_to_one() -> None:
