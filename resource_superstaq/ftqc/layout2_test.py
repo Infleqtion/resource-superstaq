@@ -339,3 +339,63 @@ def test_generate_column(program_qubits: int, rows_of_patches: int) -> None:
         assert p.element.patch_id == pid
         assert p.element.d == 3
         assert p.element.footprint == lyt.Rect(5, 5)
+
+
+@pytest.mark.parametrize(
+    "row, col, patch_id, message",
+    [
+        (1, 1, 1, "overlapping placements"),
+        (6, 5, 1, "placements out of bounds"),
+        (0, 5, 0, "duplicate patch ids"),
+    ],
+)
+def test_layout_invalid_initialization(row: int, col: int, patch_id: int, message: str) -> None:
+    placements = {
+        0: lyt.Placement(cpa.RotatedSurfaceCodePatch(0, 3), 0, 0),
+        1: lyt.Placement(cpa.RotatedSurfaceCodePatch(patch_id, 3), row, col),
+    }
+    with pytest.raises(ValueError, match=message):
+        lyt.Layout(10, 10, placements=placements)
+
+
+def test_layout_rejects_duplicate_patch_ids() -> None:
+    layout = lyt.Layout(10, 10)
+    layout.add(cpa.RotatedSurfaceCodePatch(0, 3), 0, 0)
+
+    before = layout.placements.copy()
+    with pytest.raises(ValueError, match="Patch ID 0 is already taken"):
+        layout.add(cpa.RotatedSurfaceCodePatch(0, 3), 0, 5)
+
+    assert layout.placements == before
+
+
+@pytest.mark.parametrize(
+    "n, d, t_cult, t_dist, ccz_dist, message",
+    [
+        (0, 3, 0, 0, 0, "Total patches must be positive"),
+        (-1, 3, 0, 0, 0, "Total patches must be positive"),
+        (1, -1, 0, 0, 0, "No negative values allowed"),
+        (1, 3, -1, 0, 0, "No negative values allowed"),
+        (1, 3, 0, -1, 0, "No negative values allowed"),
+        (1, 3, 0, 0, -1, "No negative values allowed"),
+    ],
+)
+def test_generate_movement_invalid_arguments(
+    n: int, d: int, t_cult: int, t_dist: int, ccz_dist: int, message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        lyt.generate_movement_layout(
+            n,
+            d,
+            t_cult,
+            t_dist,
+            ccz_dist,
+            interaction_zone=False,
+            measure_zone=False,
+        )
+
+
+@pytest.mark.parametrize("n, d", [(-1, 3), (1, -1)])
+def test_generate_column_invalid_arguments(n: int, d: int) -> None:
+    with pytest.raises(ValueError, match="Arguments must be non-negative"):
+        lyt.generate_column_layout(n, d)

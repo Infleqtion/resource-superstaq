@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import abc
 import enum
+import functools
 import typing
 
 import cirq
@@ -69,7 +70,7 @@ class PhysicalQubit(cirq.Qid):
         return self._local_coord
 
     @property
-    def role(self) -> int:
+    def role(self) -> QubitRole:
         return self._role
 
     @property
@@ -83,13 +84,13 @@ class PhysicalQubit(cirq.Qid):
     def _comparison_key(
         self,
     ) -> tuple[int, int, int, int]:
-        return self.patch_id, self.local_coord[0], self.local_coord[1], self.role
+        return self.patch_id, self.local_coord[0], self.local_coord[1], self.role.value
 
     def __str__(self) -> str:
-        return f"{self.patch_id}:{self.local_coord[0], self.local_coord[1], self.role}"
+        return f"{self.patch_id}:{self.local_coord[0], self.local_coord[1], self.role.value}"
 
     def __repr__(self) -> str:
-        return f"cpa.PhysicalQubit({self.patch_id!r}, {self.local_coord!r}, {self.role})"
+        return f"cpa.PhysicalQubit({self.patch_id!r}, {self.local_coord!r}, {self.role.value!r})"
 
 
 class LogicalQubit(cirq.Qid):
@@ -190,8 +191,9 @@ class CodePatch(abc.ABC):
         """The total number of data and measurement qubits in the code patch."""
         return self.num_data_qubits + self.num_measure_qubits
 
-    @property
+    @functools.cached_property
     def footprint(self) -> lyt.Rect:
+        """A bounding box for the patch found by inspecting the default layout."""
         qubits = self.default_layout()
         rows = [q.local_coord[0] for q in qubits]
         cols = [q.local_coord[1] for q in qubits]
@@ -285,11 +287,6 @@ class RotatedSurfaceCodePatch(CSSCodePatch):
         ]
         return f"cpa.RotatedSurfaceCodePatch({', '.join(args)})"
 
-    @property
-    def footprint(self) -> lyt.Rect:
-        length = 2 * self.d - 1
-        return lyt.Rect(length, length)
-
     def default_layout(self) -> list[PhysicalQubit]:
         def transform(x: int, y: int) -> tuple[int, int]:
             return (
@@ -303,12 +300,14 @@ class RotatedSurfaceCodePatch(CSSCodePatch):
             for c in range(self.d):
                 local_coord = transform(2 * r, 2 * c)
                 qubits.append(
-                    PhysicalQubit(patch_id=self._patch_id, local_coord=local_coord, role=0)
+                    PhysicalQubit(
+                        patch_id=self._patch_id, local_coord=local_coord, role=QubitRole.DATA
+                    )
                 )
         # Interior weight 4 checks
         for r in range(self.d - 1):
             for c in range(self.d - 1):
-                role = 1 if (r + c) % 2 == 0 else 2
+                role = QubitRole.X_CHECK if (r + c) % 2 == 0 else QubitRole.Z_CHECK
                 local_coord = transform(2 * r + 1, 2 * c + 1)
                 qubits.append(
                     PhysicalQubit(patch_id=self._patch_id, local_coord=local_coord, role=role)
@@ -319,23 +318,31 @@ class RotatedSurfaceCodePatch(CSSCodePatch):
                 # Top Z Boundary
                 local_coord = transform(-1, 2 * k + 1)
                 qubits.append(
-                    PhysicalQubit(patch_id=self._patch_id, local_coord=local_coord, role=2)
+                    PhysicalQubit(
+                        patch_id=self._patch_id, local_coord=local_coord, role=QubitRole.Z_CHECK
+                    )
                 )
                 # Right X Boundary
                 local_coord = transform(2 * k + 1, 2 * self.d - 1)
                 qubits.append(
-                    PhysicalQubit(patch_id=self._patch_id, local_coord=local_coord, role=1)
+                    PhysicalQubit(
+                        patch_id=self._patch_id, local_coord=local_coord, role=QubitRole.X_CHECK
+                    )
                 )
             else:
                 # Bottom Z Boundary
                 local_coord = transform(2 * self.d - 1, 2 * k + 1)
                 qubits.append(
-                    PhysicalQubit(patch_id=self._patch_id, local_coord=local_coord, role=2)
+                    PhysicalQubit(
+                        patch_id=self._patch_id, local_coord=local_coord, role=QubitRole.Z_CHECK
+                    )
                 )
                 # Left X Boundary
                 local_coord = transform(2 * k + 1, -1)
                 qubits.append(
-                    PhysicalQubit(patch_id=self._patch_id, local_coord=local_coord, role=1)
+                    PhysicalQubit(
+                        patch_id=self._patch_id, local_coord=local_coord, role=QubitRole.X_CHECK
+                    )
                 )
         return qubits
 
@@ -359,11 +366,6 @@ class BBCodePatch(CSSCodePatch):
         assert isinstance(self._qldpc_code, codes.BBCode)
         return self._qldpc_code
 
-    @property
-    def footprint(self) -> lyt.Rect:
-        l, m = self.qldpc_code.orders
-        return lyt.Rect(2 * m, 2 * l)
-
     def __repr__(self) -> str:
         args = [
             f"patch_id={self.patch_id!r}",
@@ -381,12 +383,14 @@ class BBCodePatch(CSSCodePatch):
             if half == 0:  # L data + X check
                 data_local_coord = (2 * row, 2 * col)
                 meas_local_coord = (2 * row, 2 * col + 1)
-                meas_role = 1
+                meas_role = QubitRole.X_CHECK
             else:  # R data + Z check
                 data_local_coord = (2 * row + 1, 2 * col + 1)
                 meas_local_coord = (2 * row + 1, 2 * col)
-                meas_role = 2
-            data_qubit = PhysicalQubit(patch_id=self.patch_id, local_coord=data_local_coord, role=0)
+                meas_role = QubitRole.Z_CHECK
+            data_qubit = PhysicalQubit(
+                patch_id=self.patch_id, local_coord=data_local_coord, role=QubitRole.DATA
+            )
             meas_qubit = PhysicalQubit(
                 patch_id=self.patch_id, local_coord=meas_local_coord, role=meas_role
             )

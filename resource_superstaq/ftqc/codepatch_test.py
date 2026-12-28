@@ -24,14 +24,14 @@ from . import logical_code_primitives as lcp
 @pytest.mark.parametrize(
     "patch_id, coord, role, info",
     [
-        (0, (0, 0), 0, {"data": 0}),
-        (0, (1, 1), 1, {"x": 0}),
-        (1, (0, 1), 2, {"z": 1}),
-        (2, (3, 3), 0, {"data": 2}),
+        (0, (0, 0), cpa.QubitRole.DATA, {"data": 0}),
+        (0, (1, 1), cpa.QubitRole.X_CHECK, {"x": 0}),
+        (1, (0, 1), cpa.QubitRole.Z_CHECK, {"z": 1}),
+        (2, (3, 3), cpa.QubitRole.DATA, {"data": 2}),
     ],
 )
 def test_physical_qubit_initializations(
-    patch_id: int, coord: tuple[int, int], role: int, info: dict[str, int]
+    patch_id: int, coord: tuple[int, int], role: cpa.QubitRole, info: dict[str, int]
 ) -> None:
     qubit = cpa.PhysicalQubit(patch_id=patch_id, local_coord=coord, role=role, info=info)
     assert qubit.patch_id == patch_id
@@ -42,9 +42,9 @@ def test_physical_qubit_initializations(
 
 
 def test_physical_qubit_others() -> None:
-    q1 = cpa.PhysicalQubit(0, (0, 1), 0)
-    q2 = cpa.PhysicalQubit(0, (0, 1), 1)
-    q3 = cpa.PhysicalQubit(1, (0, 0), 0)
+    q1 = cpa.PhysicalQubit(0, (0, 1), cpa.QubitRole.DATA)
+    q2 = cpa.PhysicalQubit(0, (0, 1), cpa.QubitRole.X_CHECK)
+    q3 = cpa.PhysicalQubit(1, (0, 0), cpa.QubitRole.DATA)
     assert q1 < q2 < q3
     assert str(q1) == "0:(0, 1, 0)"
     assert str(q2) == "0:(0, 1, 1)"
@@ -229,21 +229,21 @@ def test_rotated_codepatch_footprint(d: int) -> None:
     assert len(qubits) == patch.num_physical_qubits == 2 * d**2 - 1
     assert {q.patch_id for q in qubits} == {9}
     assert len({q.local_coord for q in qubits}) == len(qubits)
-    assert sum(q.role == 0 for q in qubits) == d**2
-    assert sum(q.role == 1 for q in qubits) == (d**2 - 1) // 2
-    assert sum(q.role == 2 for q in qubits) == (d**2 - 1) // 2
+    assert sum(q.role == cpa.QubitRole.DATA for q in qubits) == d**2
+    assert sum(q.role == cpa.QubitRole.X_CHECK for q in qubits) == (d**2 - 1) // 2
+    assert sum(q.role == cpa.QubitRole.Z_CHECK for q in qubits) == (d**2 - 1) // 2
     assert (patch.footprint.rows, patch.footprint.cols) == (2 * d - 1, 2 * d - 1)
 
     if d == 3:
         by_coord = {q.local_coord: q.role for q in qubits}
         # Data, interior X/Z checks, and both kinds of boundary check.
-        assert by_coord[(0, 2)] == 0
-        assert by_coord[(1, 2)] == 1
-        assert by_coord[(2, 1)] == 2
-        assert by_coord[(0, 1)] == 2  # Top Z boundary
-        assert by_coord[(3, 0)] == 1  # Right X boundary
-        assert by_coord[(4, 3)] == 2  # Bottom Z boundary
-        assert by_coord[(1, 4)] == 1  # Left X boundary
+        assert by_coord[(0, 2)] == cpa.QubitRole.DATA
+        assert by_coord[(1, 2)] == cpa.QubitRole.X_CHECK
+        assert by_coord[(2, 1)] == cpa.QubitRole.Z_CHECK
+        assert by_coord[(0, 1)] == cpa.QubitRole.Z_CHECK  # Top Z boundary
+        assert by_coord[(3, 0)] == cpa.QubitRole.X_CHECK  # Right X boundary
+        assert by_coord[(4, 3)] == cpa.QubitRole.Z_CHECK  # Bottom Z boundary
+        assert by_coord[(1, 4)] == cpa.QubitRole.X_CHECK  # Left X boundary
 
 
 @pytest.mark.parametrize("d", (2, 4))
@@ -270,7 +270,7 @@ def test_bb_codepatch_default_layout() -> None:
     assert len(qubits) == patch.num_physical_qubits == 84
     assert {q.patch_id for q in qubits} == {8}
     assert len({q.local_coord for q in qubits}) == len(qubits)
-    assert sum(q.role == 0 for q in qubits) == 42
-    assert sum(q.role == 1 for q in qubits) == 21
-    assert sum(q.role == 2 for q in qubits) == 21
+    assert sum(q.role == cpa.QubitRole.DATA for q in qubits) == 42
+    assert sum(q.role == cpa.QubitRole.X_CHECK for q in qubits) == 21
+    assert sum(q.role == cpa.QubitRole.Z_CHECK for q in qubits) == 21
     assert (patch.footprint.rows, patch.footprint.cols) == (14, 6)

@@ -95,7 +95,7 @@ class Layout:
     cols: int
     placements: dict[int, Placement] = field(default_factory=dict)
     regions: dict[int, Placement] = field(default_factory=dict)
-    site_spacing_um: int = 4.0
+    site_spacing_um: float = 4.0
 
     def __post_init__(self) -> None:
         # Check for any overlapping placements
@@ -212,8 +212,6 @@ def generate_movement_layout(
         + 31 * t_distillation_factories  # 15 ancilla + 15 Cult + 1 Out
         + 23 * ccz_distillation_factories  # 8 Cult + 12 Ancilla + 3 Out
     )
-    if surface_code_program_qubits <= 0:
-        raise ValueError("Total patches must be positive")
     patch_grid_length = math.ceil(math.sqrt(total_surface_code_patches))
     patch_length = 2 * surface_code_distance - 1
     required_rows = math.ceil(total_surface_code_patches / patch_grid_length) * patch_length
