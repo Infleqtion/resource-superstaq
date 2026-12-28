@@ -368,6 +368,7 @@ class SurfaceArchitecture(Architecture):
                 lcp.ErrorCorrect: self.error_correct_cost,
             }
         )
+        self._phys_gate_times = NEUTRAL_GATES.copy()
 
     def __str__(self) -> str:
         name = self.__name__

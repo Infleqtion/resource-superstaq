@@ -1,5 +1,4 @@
 import resource_superstaq.ftqc.logical_code_primitives as lcp
-import resource_superstaq.ftqc.architecture as arch
 import resource_superstaq.typing as rst
 import resource_superstaq.ftqc.layout as lyt
 import resource_superstaq.ftqc.stim_functions as stf
@@ -12,6 +11,8 @@ import copy
 import functools
 import random
 import numpy as np
+
+from . import architecture
 
 
 def _physical_move_time(l: float, a: float = 5500, base_cost: float = 200) -> float:
@@ -108,7 +109,7 @@ def _inplace_entanglement_move_precompiled(
 
 
 
-class DefaultMovement(arch.SurfaceArchitecture):
+class DefaultMovement(architecture.SurfaceArchitecture):
     """Class representing the set of Primitives available with access to movement for transversal operations.
     This default version assumes a single species of neutral atom qubits using a zoned architecture.
     """
@@ -151,7 +152,7 @@ class DefaultMovement(arch.SurfaceArchitecture):
             cirq.MeasurementGate,
             cirq.ResetChannel,
         )
-        self._phys_gate_times = arch.NEUTRAL_GATES.copy()
+        self._phys_gate_times = architecture.NEUTRAL_GATES.copy()
         self.__post_init__()
 
     zone_ops = cirq.Gateset(cirq.CNOT, cirq.MeasurementGate)
@@ -442,7 +443,7 @@ class DualSpeciesMovement(DefaultMovement):
     # Syndrome Extract from Lattice Surgery
     def syndrome_extract_cost(self, op: cirq.Operation, **kwargs: object) -> rst.CostDict:
         # Get the syndrome extraction cost without the atom shuttling
-        cost_dict = arch._syndrome_extract_cost(
+        cost_dict = architecture._syndrome_extract_cost(
             rounds=self.rounds, num_logical_qubits=len(op.qubits), patch=self.patch
         )
         cost_dict.op_time = self.total_time(cost_dict.moment_cost)
@@ -477,7 +478,7 @@ class DualSpeciesMovement(DefaultMovement):
     @functools.cached_property
     def _cultivate_y_cost(self) -> rst.CostDict:
         # Nearest neighbor Gidney style, so no movement penalty
-        return arch.SurfaceArchitecture._cultivate_y_cost.__get__(self, type(self))
+        return architecture.SurfaceArchitecture._cultivate_y_cost.__get__(self, type(self))
 
     # Measurement from Lattice Surgery
     @functools.cached_property
@@ -485,7 +486,7 @@ class DualSpeciesMovement(DefaultMovement):
         gate_cost: rst.GateCounts = {cirq.MeasurementGate: self.patch.num_data_qubits}
         moment_cost: rst.GateCounts = {cirq.MeasurementGate: 1}
         op_time: float = self.total_time(moment_cost_dict=moment_cost)
-        return rst.rst.CostDict(op_time=op_time, moment_cost=moment_cost, gate_cost=gate_cost)
+        return rst.CostDict(op_time=op_time, moment_cost=moment_cost, gate_cost=gate_cost)
 
     @property
     def __name__(self) -> str:
@@ -514,7 +515,7 @@ class MeasureZonesOnly(DefaultMovement):
         """Uses lattice surgery Syndrome Extraction but adds moves associated with the measurements.
         Since this class is a Movement architecture, its rounds should be low, in accordance with the promise of correlated decoding.
         """
-        base_cost = arch._syndrome_extract_cost(
+        base_cost = architecture._syndrome_extract_cost(
             rounds=self.rounds, num_logical_qubits=len(op.qubits), patch=self.patch
         )
         moment_cost = base_cost.moment_cost

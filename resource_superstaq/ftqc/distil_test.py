@@ -16,7 +16,7 @@ from math import pi
 import cirq
 import pytest
 
-from resource_superstaq.ftqc.architecture import DefaultMovement
+from resource_superstaq.architecture import DefaultMovement
 from resource_superstaq.ftqc.distil import distil_15_to_1, precompute_distil_cost
 from resource_superstaq.ftqc.layout import MovementDistillery
 from resource_superstaq.ftqc.logical_code_primitives import Cultivate

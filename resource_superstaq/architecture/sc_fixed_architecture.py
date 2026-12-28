@@ -1,6 +1,6 @@
 import resource_superstaq.ftqc.logical_code_primitives as lcp
 import resource_superstaq.typing as rst
-import resource_superstaq.ftqc.architecture as arch
+import resource_superstaq.architecture as arch
 import cirq
 import cirq_superstaq as css
 import functools

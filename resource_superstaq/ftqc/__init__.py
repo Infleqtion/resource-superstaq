@@ -11,16 +11,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-from resource_superstaq.ftqc.architecture import (
-    Architecture,
-    DefaultLattice,
-    DefaultMovement,
-    DualSpeciesMovement,
-    MeasureZonesOnly,
-    Superconductor,
-    SurfaceArchitecture,
-)
-from resource_superstaq.ftqc.bc_star_architecture import BicycleChainArchitecture
+
 from resource_superstaq.ftqc.codepatch import (
     CodePatch,
     CSSCodePatch,
@@ -70,17 +61,11 @@ from resource_superstaq.ftqc.stim_functions import (
 )
 
 __all__ = [
-    "Architecture",
-    "SurfaceArchitecture",
-    "BicycleChainArchitecture",
     "BufferCodePatch",
     "CSSCodePatch",
     "CodePatch",
     "Column",
     "Cultivate",
-    "DefaultLattice",
-    "DefaultMovement",
-    "DualSpeciesMovement",
     "Embedded",
     "EndpointPatch",
     "ErrorCorrect",
@@ -89,7 +74,6 @@ __all__ = [
     "Layout",
     "LogicalQubit",
     "Merge",
-    "MeasureZonesOnly",
     "MovementLayout",
     "ResourceCorrection",
     "ReactionDepthEstimator",
@@ -98,7 +82,6 @@ __all__ = [
     "RotatedCodePatch",
     "RotatedSurfaceCodePatch",
     "Split",
-    "Superconductor",
     "SyndromeExtract",
     "STR2GATE",
     "add_moves",

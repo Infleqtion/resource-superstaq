@@ -26,12 +26,12 @@ import cirq
 import cirq_superstaq as css
 import tqdm
 
-import resource_superstaq as rss
+import resource_superstaq.architecture as architecture
 
 if TYPE_CHECKING:
     from typing import Iterator, Literal, Sequence
 
-    from resource_superstaq.ftqc.architecture import Architecture
+    from resource_superstaq.architecture import Architecture
     from resource_superstaq.typing import GateKey
 
 from . import logical_code_primitives as lcp
@@ -464,7 +464,7 @@ def ft_compile(
         state_prep += css.barrier(*sorted(circuit.all_qubits()))
     circuit = state_prep + circuit
 
-    assert isinstance(arc, rss.ftqc.SurfaceArchitecture), (
+    assert isinstance(arc, architecture.SurfaceArchitecture), (
         "Only surface code architecture is supported"
     )
     if arc.post_op_correction:

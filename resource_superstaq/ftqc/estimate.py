@@ -24,7 +24,7 @@ import networkx as nx
 from tqdm import tqdm
 
 if typing.TYPE_CHECKING:  # pragma: no cover
-    from resource_superstaq.ftqc.architecture import Architecture
+    from resource_superstaq.architecture import Architecture
     from resource_superstaq.ftqc.layout import Layout
     from resource_superstaq.typing import GateCounts, GateKey
 

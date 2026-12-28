@@ -33,7 +33,7 @@ import cirq
 import numpy as np
 import numpy.typing as npt
 
-import resource_superstaq.ftqc.architecture as arch
+import resource_superstaq.architecture as arch
 from resource_superstaq.typing import _require_gate_operation
 
 InfoValue = float | int | str | bool | dict[str, tuple[int, float]]
