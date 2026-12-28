@@ -246,7 +246,7 @@ def main(args: argparse.Namespace | None = None) -> int:
 
     t1 = time.time()
     layt: rss.ftqc.MovementLayout | rss.ftqc.FactorySandwich
-    if isinstance(arch, rss.ftqc.DefaultMovement):
+    if isinstance(arch, rss.architecture.DefaultMovement):
         layt = rss.ftqc.MovementLayout(num_t_factories=facts, input_circuit=clifford_t_circuit)
     else:
         layt = rss.ftqc.FactorySandwich(
