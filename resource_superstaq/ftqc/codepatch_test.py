@@ -253,24 +253,24 @@ def test_rotated_codepatch_rejects_even_distance(d: int) -> None:
 
 
 def test_bb_codepatch_metadata() -> None:
-    patch = cpa.BBCodePatch(patch_id=8, l=2, m=3)
+    patch = cpa.BBCodePatch(patch_id=8, l=3, m=7)
     assert isinstance(patch, cpa.CSSCodePatch)
     assert patch.patch_id == 8
-    assert patch.n == patch.num_data_qubits == 12
-    assert patch.num_measure_qubits == 12
-    assert patch.num_physical_qubits == 24
+    assert patch.n == patch.num_data_qubits == 42
+    assert patch.num_measure_qubits == 42
+    assert patch.num_physical_qubits == 84
     assert patch.num_logical_qubits == patch.k == len(patch.logical_qubits)
     assert all(q.patch_id == 8 for q in patch.logical_qubits)
-    assert repr(patch) == "cpa.BBCodePatch(patch_id=8, l=2, m=3)"
+    assert repr(patch) == "cpa.BBCodePatch(patch_id=8, l=3, m=7)"
 
 
 def test_bb_codepatch_default_layout() -> None:
-    patch = cpa.BBCodePatch(patch_id=8, l=2, m=3)
+    patch = cpa.BBCodePatch(patch_id=8, l=3, m=7)
     qubits = patch.default_layout()
-    assert len(qubits) == patch.num_physical_qubits == 24
+    assert len(qubits) == patch.num_physical_qubits == 84
     assert {q.patch_id for q in qubits} == {8}
     assert len({q.local_coord for q in qubits}) == len(qubits)
-    assert sum(q.role == 0 for q in qubits) == 12
-    assert sum(q.role == 1 for q in qubits) == 6
-    assert sum(q.role == 2 for q in qubits) == 6
-    assert (patch.footprint.rows, patch.footprint.cols) == (6, 4)
+    assert sum(q.role == 0 for q in qubits) == 42
+    assert sum(q.role == 1 for q in qubits) == 21
+    assert sum(q.role == 2 for q in qubits) == 21
+    assert (patch.footprint.rows, patch.footprint.cols) == (14, 6)

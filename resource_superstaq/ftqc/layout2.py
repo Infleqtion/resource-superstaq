@@ -88,15 +88,6 @@ class Zone:
     def footprint(self) -> Rect:
         return Rect(self.rows, self.cols)
 
-    # Hopefully useful later
-    # def contains(self, placement: Placement) -> bool:
-    #     return (
-    #         0 <= placement.row
-    #         and placement.row_end <= self.rows
-    #         and 0 <= placement.col
-    #         and placement.col_end <= self.cols
-    #     )
-
 
 @dataclass
 class Layout:
@@ -104,7 +95,7 @@ class Layout:
     cols: int
     placements: dict[int, Placement] = field(default_factory=dict)
     regions: dict[int, Placement] = field(default_factory=dict)
-    site_spacing: int = 4  # um between grid locations
+    site_spacing_um: int = 4.0
 
     def __post_init__(self) -> None:
         # Check for any overlapping placements
@@ -206,13 +197,22 @@ def generate_movement_layout(
     **kwargs: object,
 ) -> Layout:
     """Generate a populated `Layout` based on the input circuit and other important parameters"""
+    if surface_code_program_qubits <= 0:
+        raise ValueError("Total patches must be positive")
+    if (
+        surface_code_distance < 0
+        or t_cultivation_factories < 0
+        or t_distillation_factories < 0
+        or ccz_distillation_factories < 0
+    ):
+        raise ValueError("No negative values allowed")
     total_surface_code_patches = (
         surface_code_program_qubits  # Logical qubits required by the circuit
         + t_cultivation_factories  # Patches dedicated to T state cultivation
         + 31 * t_distillation_factories  # 15 ancilla + 15 Cult + 1 Out
         + 23 * ccz_distillation_factories  # 8 Cult + 12 Ancilla + 3 Out
     )
-    if total_surface_code_patches <= 0:
+    if surface_code_program_qubits <= 0:
         raise ValueError("Total patches must be positive")
     patch_grid_length = math.ceil(math.sqrt(total_surface_code_patches))
     patch_length = 2 * surface_code_distance - 1
@@ -252,9 +252,10 @@ def generate_column_layout(
     **kwargs: object,
 ) -> Layout:
     """Generate a populated `Layout` based on the input circuit and other important parameters"""
+    if surface_code_program_qubits < 0 or surface_code_distance < 0:
+        raise ValueError("Arguments must be non-negative")
     rows_of_patches = surface_code_program_qubits + surface_code_program_qubits % 2
     cols_of_patches = 7
-    # total_surface_code_patches = rows_of_patches * cols_of_patches
     patch_length = 2 * surface_code_distance - 1
     required_rows = rows_of_patches * patch_length
     required_cols = cols_of_patches * patch_length

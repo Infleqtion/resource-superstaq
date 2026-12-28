@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import abc
+import enum
 import typing
 
 import cirq
@@ -33,6 +34,12 @@ def _validate_id(value: int, name: str) -> int:
     return value
 
 
+class QubitRole(enum.Enum):
+    DATA = 0
+    X_CHECK = 1
+    Z_CHECK = 2
+
+
 class PhysicalQubit(cirq.Qid):
     """A physical qubit represented as a wire in a Cirq circuit"""
 
@@ -40,7 +47,7 @@ class PhysicalQubit(cirq.Qid):
         self,
         patch_id: int,
         local_coord: tuple[int, int],
-        role: int,
+        role: QubitRole,
         info: dict[str, int] | None = None,
     ) -> None:
         """
@@ -334,10 +341,12 @@ class RotatedSurfaceCodePatch(CSSCodePatch):
 
 
 class BBCodePatch(CSSCodePatch):
-    """A Bivariate Bicyle code patch generated from the qldpc library"""
+    """A Bivariate Bicycle code patch generated from the qldpc library.
+    The specific instance is defined by the polynomial in https://arxiv.org/abs/2606.25011v1.
+    For torus length x and torus circumference y, the polynomial is 1 + y**3 + x * y**2 + x * y**4.
+    """
 
     def __init__(self, patch_id: int, l: int, m: int):
-        # polynomial used in https://arxiv.org/abs/2606.25011v1
         x, y = sympy.Symbol("x"), sympy.Symbol("y")
         orders = {x: l, y: m}
         poly_a = 1 + y**3 + x * y**2 + x * y**4
@@ -349,6 +358,11 @@ class BBCodePatch(CSSCodePatch):
     def qldpc_code(self) -> codes.BBCode:
         assert isinstance(self._qldpc_code, codes.BBCode)
         return self._qldpc_code
+
+    @property
+    def footprint(self) -> lyt.Rect:
+        l, m = self.qldpc_code.orders
+        return lyt.Rect(2 * m, 2 * l)
 
     def __repr__(self) -> str:
         args = [
