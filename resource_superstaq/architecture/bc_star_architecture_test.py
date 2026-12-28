@@ -98,7 +98,9 @@ def test_bicycle_syndrome_extract_cost(
     assert arc.op_time(op) == pytest.approx(5492.16)
 
 
-def test_bicycle_permutation_cost(bicycle_architecture: bc_star_architecture.BicycleChainArchitecture) -> None:
+def test_bicycle_permutation_cost(
+    bicycle_architecture: bc_star_architecture.BicycleChainArchitecture,
+) -> None:
     arc = bicycle_architecture
     qubits = cirq.LineQubit.range(4)
     op = cirq.QubitPermutationGate([1, 2, 3, 0]).on(*qubits)

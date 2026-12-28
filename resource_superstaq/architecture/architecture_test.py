@@ -11,25 +11,16 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-import collections
 from collections.abc import Callable
-from math import ceil, isclose, pi
 
 import cirq
 import cirq_superstaq as css
-import numpy as np
 import pytest
 import qldpc
 
 import resource_superstaq.architecture as arch
-import resource_superstaq.ftqc.codepatch as codepatch
-import resource_superstaq.ftqc.layout as lyt
 import resource_superstaq.ftqc.logical_code_primitives as lcp
-from resource_superstaq.ftqc.distil import ccz_8_to_1, distil_15_to_1
-from resource_superstaq.ftqc.stim_functions import cultivate
-from resource_superstaq.typing import GateCounts, _require_gate_operation
-
-
+from resource_superstaq.typing import GateCounts
 
 
 def test_architecture_exceptions() -> None:
@@ -63,8 +54,6 @@ def test_architecture_exceptions() -> None:
         _ = good_arch._measure_cost
     with pytest.raises(NotImplementedError):
         _ = good_arch.syndrome_extract_cost(cirq.I(cirq.GridQubit(0, 0)))
-
-
 
 
 def _legacy_surface_syndrome_cost(
@@ -124,5 +113,3 @@ def test_architecture_syndrome_counts_match_legacy(
 
     assert architecture.gate_cost(operation) == expected["gate_cost"]
     assert architecture.moment_cost(operation) == expected["moment_cost"]
-
-

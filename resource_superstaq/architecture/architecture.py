@@ -15,10 +15,8 @@ from __future__ import annotations
 
 import abc
 import collections
-from copy import copy
-from functools import cached_property, lru_cache
+from functools import cached_property
 from math import ceil
-from random import randint
 from typing import Callable, Literal
 
 import cirq
@@ -29,9 +27,7 @@ import qldpc
 import resource_superstaq as rss
 import resource_superstaq.ftqc.codepatch as codepatch
 import resource_superstaq.ftqc.logical_code_primitives as lcp
-from resource_superstaq.ftqc.distil import precompute_distil_cost
-from resource_superstaq.ftqc.layout import MovementDistillery, MovementLayout
-from resource_superstaq.ftqc.stim_functions import cultivate
+from resource_superstaq.ftqc.layout import MovementDistillery
 from resource_superstaq.typing import CostDict, GateCounts, GateKey, _require_gate_operation
 
 NEUTRAL_GATES: dict[GateKey, float] = {  # From Harvard paper (https://arxiv.org/pdf/2506.20661)
@@ -50,8 +46,6 @@ SUPERCOND_GATES: dict[GateKey, float] = {
     cirq.ResetChannel: 1,  # Based on 1us cycle time assumed by https://arxiv.org/pdf/2505.15917 (Gidney RSA 2025)
     cirq.MeasurementGate: 0.5,  # https://arxiv.org/abs/2308.02079
 }
-
-
 
 
 def _syndrome_extract_cost(
@@ -89,9 +83,6 @@ def _syndrome_extract_cost(
         cirq.PhasedXZGate: 2 * rounds,  # 2 per stabilizer type
     }
     return CostDict(gate_cost=gate_cost, moment_cost=moment_cost, op_time=-1)
-
-
-
 
 
 class Architecture(abc.ABC):
@@ -378,5 +369,3 @@ class SurfaceArchitecture(Architecture):
         fault_str = f", fd={self.cultivation_fault_distance}"
         fold_str = f", fold={self.fold_cultiv}" if self.movement else ""
         return f"{name}(d={distance}, cr={cultivation_repetition}{fault_str}{round_str}{fold_str})"
-
-

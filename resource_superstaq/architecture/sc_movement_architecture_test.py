@@ -1,25 +1,45 @@
-import pytest
+# Copyright 2026 Infleqtion
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+import collections
+import math
+
 import cirq
 import cirq_superstaq as css
-import resource_superstaq.ftqc.layout as lyt
+import pytest
+
 import resource_superstaq.ftqc.codepatch as cpa
-import collections
-import cirq
-import resource_superstaq.ftqc.logical_code_primitives as lcp
-import math
 import resource_superstaq.ftqc.distil as dst
-import numpy as np
-import resource_superstaq.typing as rst
+import resource_superstaq.ftqc.layout as lyt
+import resource_superstaq.ftqc.logical_code_primitives as lcp
 import resource_superstaq.ftqc.stim_functions as stf
-from . import sc_movement_architecture
-from . import architecture
+import resource_superstaq.typing as rst
+
+from . import architecture, sc_movement_architecture
+
 
 @pytest.fixture
 def movement_architecture() -> sc_movement_architecture.DefaultMovement:
     return sc_movement_architecture.DefaultMovement()
 
 
-def test_architecture_exceptions(movement_architecture: sc_movement_architecture.DefaultMovement) -> None:
+class DummySurfaceArchitecture(architecture.SurfaceArchitecture):
+    __name__ = "DummySurfaceArchitecture"
+
+
+def test_architecture_exceptions(
+    movement_architecture: sc_movement_architecture.DefaultMovement,
+) -> None:
     with pytest.raises(TypeError, match="instances of cirq.GridQubit"):
         bad_move = rst._require_gate_operation(
             css.MovementGate({0: 1}).on(*cirq.LineQubit.range(2))
@@ -37,7 +57,7 @@ def test_architecture_uses_surface_code_patch(
     assert len(movement_architecture.patch.logical_qubits) == 1
 
 
-def test_illegal_gate(movement_architecture) -> None:
+def test_illegal_gate(movement_architecture: sc_movement_architecture.DefaultMovement) -> None:
     illegal_gate = cirq.Rx(rads=2).on(cirq.LineQubit(0))
     with pytest.raises(ValueError, match="Gate not recognized"):
         _ = movement_architecture.gate_cost(illegal_gate)
@@ -134,9 +154,8 @@ def test_movement_gate_costs(d: int) -> None:
         cost = arc.gate_cost(op)
         assert cost == expectation
 
-def test_self_returns(
-    movement_architecture: sc_movement_architecture.DefaultMovement
-) -> None:
+
+def test_self_returns(movement_architecture: sc_movement_architecture.DefaultMovement) -> None:
     # TODO: There are no self-returns anymore so this function is not well named
     qubit_a, qubit_b = cirq.GridQubit(0, 0), cirq.GridQubit(0, 1)
     ops_and_expectations = [
@@ -149,7 +168,9 @@ def test_self_returns(
         assert expectation == cost
 
 
-def test_movement_moment_costs(movement_architecture: sc_movement_architecture.DefaultMovement) -> None:
+def test_movement_moment_costs(
+    movement_architecture: sc_movement_architecture.DefaultMovement,
+) -> None:
     # Test that all primitives have moment costs
     # Where applicable, confirm that the moment cost is exact
 
@@ -216,9 +237,8 @@ def test_movement_moment_costs(movement_architecture: sc_movement_architecture.D
     with pytest.raises(ValueError, match="Gate not recognized"):
         _ = movement_architecture.moment_cost(op)
 
-def test_timing(
-    movement_architecture: sc_movement_architecture.DefaultMovement
-) -> None:
+
+def test_timing(movement_architecture: sc_movement_architecture.DefaultMovement) -> None:
     # This test should break first when we introduce real gate times
     gates_with_time = [
         (cirq.PhasedXZGate, 5.0),
@@ -260,13 +280,14 @@ def test_dual_species_with_movement() -> None:
         idling=False,
         post_op_correction=True,
     )
-    ls = architecture.SurfaceArchitecture(
+
+    ls = DummySurfaceArchitecture(
         d=d,
         syndrome_rounds=1,
         cultivation_repetition=1,
         idling=False,
         post_op_correction=True,
-        movement=False
+        movement=False,
     )
 
     assert hm._cultivate_t_cost.op_time < mv._cultivate_t_cost.op_time
@@ -314,7 +335,9 @@ def test_mzo(fold: bool) -> None:
 
     mzo = sc_movement_architecture.MeasureZonesOnly(d=7, fold_cultiv=fold)
     ssm = sc_movement_architecture.DefaultMovement(d=7, fold_cultiv=fold)
-    dsnm = architecture.SurfaceArchitecture(d=7, syndrome_rounds=1, idling=False, post_op_correction=False, movement=False)
+    dsnm = DummySurfaceArchitecture(
+        d=7, syndrome_rounds=1, idling=False, post_op_correction=False, movement=False
+    )
 
     # Part 1: Syndrome Extraction
     se_op = lcp.SyndromeExtract(num_qubits=1, rounds=1).on(cirq.GridQubit(0, 0))
@@ -386,9 +409,9 @@ def test_string_representations() -> None:
     )
     assert str(mzo) == "ReadoutZonesOnly(d=19, cr=7, fd=3, sr=5, fold=False)"
 
-
     ssm_fold = sc_movement_architecture.DefaultMovement(fold_cultiv=True)
     assert str(ssm_fold) == "SingleSpeciesMovement(d=7, cr=1, fd=3, sr=1, fold=True)"
+
 
 def test_folded_architecture() -> None:
     folded_movement = sc_movement_architecture.DefaultMovement(fold_cultiv=True)
@@ -398,6 +421,7 @@ def test_folded_architecture() -> None:
     normal_cultivation_time = normal_movement._cultivate_t_cost.op_time
 
     assert folded_cultivation_time < normal_cultivation_time
+
 
 def test_logical_moves(
     movement_architecture: sc_movement_architecture.DefaultMovement,
@@ -486,9 +510,9 @@ def test_precompiled_moves() -> None:
         dx=2, dy=2, patch_length=5, site_spacing=3
     )
     assert measure_zone_cost.gate_cost == measure_zone_cost.moment_cost == {css.MovementGate: 2}
-    expected_measure_time = sc_movement_architecture._physical_move_time(1 * 3) + 2 * sc_movement_architecture._physical_move_time(
-        2 * 5 * 3
-    )
+    expected_measure_time = sc_movement_architecture._physical_move_time(
+        1 * 3
+    ) + 2 * sc_movement_architecture._physical_move_time(2 * 5 * 3)
     assert math.isclose(measure_zone_cost.op_time, expected_measure_time)
 
     # Test interaction zone movement
@@ -532,7 +556,7 @@ def test_y_cult_on_movement() -> None:
 
 
 def test_distillation_cases(
-    movement_architecture: sc_movement_architecture.DefaultMovement
+    movement_architecture: sc_movement_architecture.DefaultMovement,
 ) -> None:
 
     t_layout = lyt.MovementDistillery(
@@ -572,6 +596,8 @@ def test_distillation_cases(
     assert ccz_thrice == 3 * ccz_once
 
 
-def test_correction_exception(movement_architecture: sc_movement_architecture.DefaultMovement) -> None:
+def test_correction_exception(
+    movement_architecture: sc_movement_architecture.DefaultMovement,
+) -> None:
     with pytest.raises(TypeError, match="Operation is not an instance of ResourceCorrection"):
         _ = movement_architecture.correction_cost(cirq.X.on(cirq.GridQubit(0, 0)))

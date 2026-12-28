@@ -22,13 +22,13 @@ import pytest
 import resource_superstaq.architecture as arch
 import resource_superstaq.ftqc.compile_ftqc as comp
 import resource_superstaq.ftqc.logical_code_primitives as lcp
+import resource_superstaq.typing as rst
 from resource_superstaq.ftqc.layout import (
     Column,
     Embedded,
     MovementDistillery,
     MovementLayout,
 )
-import resource_superstaq.typing as rst
 
 
 @pytest.fixture

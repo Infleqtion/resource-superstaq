@@ -1,22 +1,40 @@
-import pytest
-import cirq
-import resource_superstaq.ftqc.logical_code_primitives as lcp
-import resource_superstaq.ftqc.codepatch as cpa
+# Copyright 2026 Infleqtion
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 import collections
-import resource_superstaq.ftqc.layout as lyt
-import resource_superstaq.typing as rst
 import math
-import resource_superstaq.ftqc.stim_functions as stf
+
+import cirq
+import pytest
+
+import resource_superstaq.ftqc.codepatch as cpa
 import resource_superstaq.ftqc.distil as dst
-from . import sc_fixed_architecture
-from . import architecture
+import resource_superstaq.ftqc.layout as lyt
+import resource_superstaq.ftqc.logical_code_primitives as lcp
+import resource_superstaq.ftqc.stim_functions as stf
+import resource_superstaq.typing as rst
+
+from . import architecture, sc_fixed_architecture
+
 
 @pytest.fixture
 def lattice_architecture() -> sc_fixed_architecture.DefaultLattice:
     return sc_fixed_architecture.DefaultLattice()
 
 
-def test_architecture_exceptions(lattice_architecture: sc_fixed_architecture.DefaultLattice) -> None:
+def test_architecture_exceptions(
+    lattice_architecture: sc_fixed_architecture.DefaultLattice,
+) -> None:
     with pytest.raises(ValueError, match="Cultivation cost"):
         bad_cult = rst._require_gate_operation(lcp.Cultivate(1).on(cirq.GridQubit(0, 0)))
         _ = lattice_architecture.cultivate_cost(bad_cult)
@@ -69,7 +87,7 @@ def test_inplace_exact(lattice_architecture: sc_fixed_architecture.DefaultLattic
     assert actual_op_cost.gate_cost == expected_gate_cost
 
 
-def test_illegal_gate(lattice_architecture) -> None:
+def test_illegal_gate(lattice_architecture: sc_fixed_architecture.DefaultLattice) -> None:
     illegal_gate = cirq.Rx(rads=2).on(cirq.LineQubit(0))
     with pytest.raises(ValueError, match="Gate not recognized"):
         _ = lattice_architecture.gate_cost(illegal_gate)
@@ -224,9 +242,8 @@ def test_lattice_gate_costs(d: int) -> None:
         cost = arc.gate_cost(op)
         assert expectation == cost
 
-def test_self_returns(
-    lattice_architecture: sc_fixed_architecture.DefaultLattice
-) -> None:
+
+def test_self_returns(lattice_architecture: sc_fixed_architecture.DefaultLattice) -> None:
     # TODO: There are no self-returns anymore so this function is not well named
     qubit_a, qubit_b = cirq.GridQubit(0, 0), cirq.GridQubit(0, 1)
     ops_and_expectations = [
@@ -302,9 +319,8 @@ def test_lattice_moment_costs(lattice_architecture: sc_fixed_architecture.Defaul
     with pytest.raises(ValueError, match="Gate not recognized"):
         _ = lattice_architecture.gate_cost(cirq.Rx(rads=7).on(cirq.GridQubit(0, 0)))
 
-def test_timing(
-    lattice_architecture: sc_fixed_architecture.DefaultLattice
-) -> None:
+
+def test_timing(lattice_architecture: sc_fixed_architecture.DefaultLattice) -> None:
     # This test should break first when we introduce real gate times
     gates_with_time = [
         (cirq.PhasedXZGate, 5.0),
@@ -320,6 +336,7 @@ def test_timing(
     # Confirm expected errors
     with pytest.raises(ValueError, match="Gate not recognized"):
         lattice_architecture.op_time(cirq.CNOT.on(cirq.GridQubit(0, 0), cirq.GridQubit(0, 1)))
+
 
 def test_string_representations() -> None:
     dsnm = sc_fixed_architecture.DefaultLattice(
@@ -341,14 +358,11 @@ def test_string_representations() -> None:
     )
     assert str(sc) == "Superconductor(d=13, cr=99, fd=3, sr=14)"
 
-
     dsnm = sc_fixed_architecture.DefaultLattice()
     assert str(dsnm) == "DualSpeciesNoMovement(d=7, cr=1, fd=3)"
 
 
-def test_distillation_cases(
-    lattice_architecture: sc_fixed_architecture.DefaultLattice
-) -> None:
+def test_distillation_cases(lattice_architecture: sc_fixed_architecture.DefaultLattice) -> None:
     # Confirm that distil is only available to movement archs
     with pytest.raises(NotImplementedError, match="movement architectures only"):
         _ = lattice_architecture._distil_cost(

@@ -1,16 +1,33 @@
-import resource_superstaq.ftqc.logical_code_primitives as lcp
-import resource_superstaq.typing as rst
-import resource_superstaq.ftqc.layout as lyt
-import resource_superstaq.ftqc.stim_functions as stf
-import resource_superstaq.ftqc.distil as dst
-import typing
-import cirq
-import cirq_superstaq as css
+# Copyright 2026 Infleqtion
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+from __future__ import annotations
+
 import collections
 import copy
 import functools
 import random
+import typing
+
+import cirq
+import cirq_superstaq as css
 import numpy as np
+
+import resource_superstaq.ftqc.distil as dst
+import resource_superstaq.ftqc.layout as lyt
+import resource_superstaq.ftqc.logical_code_primitives as lcp
+import resource_superstaq.ftqc.stim_functions as stf
+import resource_superstaq.typing as rst
 
 from . import architecture
 
@@ -106,7 +123,6 @@ def _inplace_entanglement_move_precompiled(
     return rst.CostDict(
         op_time=op_time, gate_cost={css.MovementGate: 3}, moment_cost={css.MovementGate: 3}
     )
-
 
 
 class DefaultMovement(architecture.SurfaceArchitecture):
@@ -400,7 +416,9 @@ class DefaultMovement(architecture.SurfaceArchitecture):
             raise TypeError("layout must be a MovementDistillery for distil_cost().")
         return self._distil_cost(op.gate._resource, layout=layout)
 
-    def _distil_cost(self, resource: typing.Literal["T", "CCZ"], layout: lyt.MovementDistillery) -> rst.CostDict:
+    def _distil_cost(
+        self, resource: typing.Literal["T", "CCZ"], layout: lyt.MovementDistillery
+    ) -> rst.CostDict:
         # Calculates cost for single repetition based on precompiled circuit
         base_cost = dst.precompute_distil_cost(resource=resource, layout=layout, arc=self)
         op_time = base_cost.op_time * self.distillation_repetition

@@ -23,6 +23,7 @@ import sympy
 
 import resource_superstaq.ftqc.logical_code_primitives as lcp
 import resource_superstaq.typing as rst
+
 from . import architecture
 
 
