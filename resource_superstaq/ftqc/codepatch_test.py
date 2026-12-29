@@ -49,9 +49,9 @@ def test_physical_qubit_others() -> None:
     assert str(q1) == "0:(0, 1, 0)"
     assert str(q2) == "0:(0, 1, 1)"
     assert str(q3) == "1:(0, 0, 0)"
-    assert repr(q1) == "cpa.PhysicalQubit(0, (0, 1), 0)"
-    assert repr(q2) == "cpa.PhysicalQubit(0, (0, 1), 1)"
-    assert repr(q3) == "cpa.PhysicalQubit(1, (0, 0), 0)"
+    assert repr(q1) == "cpa.PhysicalQubit(0, (0, 1), cpa.QubitRole.DATA)"
+    assert repr(q2) == "cpa.PhysicalQubit(0, (0, 1), cpa.QubitRole.X_CHECK)"
+    assert repr(q3) == "cpa.PhysicalQubit(1, (0, 0), cpa.QubitRole.DATA)"
 
 
 def test_logical_qubit() -> None:

@@ -200,7 +200,7 @@ def generate_movement_layout(
     if surface_code_program_qubits <= 0:
         raise ValueError("Total patches must be positive")
     if (
-        surface_code_distance < 0
+        surface_code_distance <= 0
         or t_cultivation_factories < 0
         or t_distillation_factories < 0
         or ccz_distillation_factories < 0
@@ -250,7 +250,7 @@ def generate_column_layout(
     **kwargs: object,
 ) -> Layout:
     """Generate a populated `Layout` based on the input circuit and other important parameters"""
-    if surface_code_program_qubits < 0 or surface_code_distance < 0:
+    if surface_code_program_qubits < 0 or surface_code_distance <= 0:
         raise ValueError("Arguments must be non-negative")
     rows_of_patches = surface_code_program_qubits + surface_code_program_qubits % 2
     cols_of_patches = 7

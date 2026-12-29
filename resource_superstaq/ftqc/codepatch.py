@@ -90,7 +90,10 @@ class PhysicalQubit(cirq.Qid):
         return f"{self.patch_id}:{self.local_coord[0], self.local_coord[1], self.role.value}"
 
     def __repr__(self) -> str:
-        return f"cpa.PhysicalQubit({self.patch_id!r}, {self.local_coord!r}, {self.role.value!r})"
+        return (
+            f"cpa.PhysicalQubit({self.patch_id!r}, "
+            f"{self.local_coord!r}, cpa.QubitRole.{self.role.name})"
+        )
 
 
 class LogicalQubit(cirq.Qid):
@@ -353,7 +356,7 @@ class BBCodePatch(CSSCodePatch):
     For torus length x and torus circumference y, the polynomial is 1 + y**3 + x * y**2 + x * y**4.
     """
 
-    def __init__(self, patch_id: int, l: int, m: int):
+    def __init__(self, patch_id: int, l: int, m: int) -> None:
         x, y = sympy.Symbol("x"), sympy.Symbol("y")
         orders = {x: l, y: m}
         poly_a = 1 + y**3 + x * y**2 + x * y**4

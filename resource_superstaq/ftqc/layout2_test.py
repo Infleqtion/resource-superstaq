@@ -183,14 +183,13 @@ def test_layout_unallowed_moves() -> None:
     moving = layout.add(patch1, 0, 0)
     layout.add(patch2, 5, 5)
     before = layout.placements.copy()
-    # Checl three out of bounds examples
+    # Check three out of bounds examples
     for dest in [(-1, 0), (1, 10), (3, 9)]:
         with pytest.raises(ValueError, match="out of bounds"):
             layout.move(moving, *dest)
         assert layout.placements == before
     # Check three examples of occupation
     for dest in [(1, 2), (4, 4), (3, 2)]:
-        print(dest)
         with pytest.raises(ValueError, match="already occupied"):
             layout.move(moving, *dest)
         assert layout.placements == before
@@ -374,6 +373,7 @@ def test_layout_rejects_duplicate_patch_ids() -> None:
     [
         (0, 3, 0, 0, 0, "Total patches must be positive"),
         (-1, 3, 0, 0, 0, "Total patches must be positive"),
+        (1, 0, 0, 0, 0, "No negative values allowed"),
         (1, -1, 0, 0, 0, "No negative values allowed"),
         (1, 3, -1, 0, 0, "No negative values allowed"),
         (1, 3, 0, -1, 0, "No negative values allowed"),
@@ -395,7 +395,7 @@ def test_generate_movement_invalid_arguments(
         )
 
 
-@pytest.mark.parametrize("n, d", [(-1, 3), (1, -1)])
+@pytest.mark.parametrize("n, d", [(-1, 3), (1, -1), (0, 0)])
 def test_generate_column_invalid_arguments(n: int, d: int) -> None:
     with pytest.raises(ValueError, match="Arguments must be non-negative"):
         lyt.generate_column_layout(n, d)
