@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 import cirq
 
 import resource_superstaq.ftqc.codepatch as cpa
-import resource_superstaq.ftqc.layout as lyt
+import resource_superstaq.ftqc.layout2 as lyt
 
 
 class PatchRoles(enum.Enum):

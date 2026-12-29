@@ -15,7 +15,7 @@ import cirq
 import pytest
 
 import resource_superstaq.ftqc.context as ctx
-import resource_superstaq.ftqc.layout as lyt
+import resource_superstaq.ftqc.layout2 as lyt
 
 
 def simplified_movement_layout(
