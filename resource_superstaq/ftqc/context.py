@@ -57,9 +57,6 @@ class DynamicConfigs:
     roles: dict[int, PatchRoles] = field(default_factory=dict)
     factories: dict[tuple[int, ...], int] = field(default_factory=dict)  # {factory: resource type}
     blocks: dict[tuple[int, ...], tuple[int, ...]] = field(default_factory=dict)  # {factory: block}
-    # def __post_init__(self):
-    #     if self.qid_to_pid and not self.pid_to_qid:
-    #         self.pid_to_qid = {pid: qid for qid, pid in self.qid_to_pid.items()}
 
 
 @dataclass
