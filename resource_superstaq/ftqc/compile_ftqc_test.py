@@ -19,16 +19,16 @@ import cirq
 import cirq_superstaq as css
 import pytest
 
-import resource_superstaq.ftqc.architecture as arch
+import resource_superstaq.architecture as arch
 import resource_superstaq.ftqc.compile_ftqc as comp
 import resource_superstaq.ftqc.logical_code_primitives as lcp
+import resource_superstaq.typing as rst
 from resource_superstaq.ftqc.layout import (
     Column,
     Embedded,
     MovementDistillery,
     MovementLayout,
 )
-from resource_superstaq.typing import GateKey, _require_gate_operation
 
 
 @pytest.fixture
@@ -202,7 +202,7 @@ def test_replace_cirq_op_movement(bell_circuit: cirq.Circuit) -> None:
         transversal_cnot=True,
     )
     ops_flattened = list(cirq.flatten_to_ops(returned_ops))
-    expected_types: list[GateKey] = [
+    expected_types: list[rst.GateKey] = [
         lcp.Cultivate,
         lcp.Cultivate,
         cirq.CNOT,
@@ -222,7 +222,7 @@ def test_replace_cirq_op_lattice(op_type: cirq.Gate, bell_circuit: cirq.Circuit)
     op_to_replace = op_type.on(*list(layout.mapped_circuit.all_qubits())[: op_type.num_qubits()])
     returned_ops = comp.replace_cirq_op(op=op_to_replace, layout=layout, transversal_cnot=False)
     ops_flattened = list(cirq.flatten_to_ops(returned_ops))
-    expected_types: list[GateKey]
+    expected_types: list[rst.GateKey]
     if op_type == cirq.S:
         expected_types = [
             lcp.Cultivate,
@@ -281,7 +281,7 @@ def test_different_rounds() -> None:
         )
         compiled_circuit = comp.ft_compile(layout=layout, arc=architecture)
         for op in compiled_circuit.all_operations():
-            op = arch._require_gate_operation(op)
+            op = rst._require_gate_operation(op)
             gate = op.gate
             if isinstance(gate, lcp.SyndromeExtract):
                 assert gate.rounds == k
@@ -309,8 +309,8 @@ def test_nondeterministic_compilation_T(random_circ2: cirq.Circuit) -> None:
     compiled2_ops = list(compiled2.all_operations())
     assert len(compiled1_ops) == len(compiled2_ops)
     for i, (op1, op2) in enumerate(zip(compiled1_ops, compiled2_ops)):
-        op1 = _require_gate_operation(op1)
-        op2 = _require_gate_operation(op2)
+        op1 = rst._require_gate_operation(op1)
+        op2 = rst._require_gate_operation(op2)
         if op1.gate != op2.gate:
             assert isinstance(op1.gate, cirq.ZPowGate)
             assert isinstance(op2.gate, lcp.ResourceCorrection)
@@ -659,7 +659,7 @@ def test_replace_cirq_op_distil_t(bell_circuit: cirq.Circuit) -> None:
             )
         )
     )
-    expected_types: list[GateKey] = [
+    expected_types: list[rst.GateKey] = [
         lcp.Distil("T"),
         lcp.Distil("T"),
         cirq.CNOT,
@@ -685,7 +685,7 @@ def test_replace_cirq_op_distil_ccz(random_circ: cirq.Circuit) -> None:
     )
     # We flatten them here to be explicit about the order the operations should be in
     ops_flattened = list(cirq.flatten_to_ops(returned_ops))
-    expected_types: list[GateKey] = [
+    expected_types: list[rst.GateKey] = [
         *([lcp.Distil("CCZ")] * 2),
         *([cirq.CNOT] * 3),
         *([cirq.MeasurementGate] * 3),
@@ -736,7 +736,7 @@ def test_add_moves() -> None:
     cnot_zoned_layout = MovementLayout(input_circuit=cnot_circuit, architecture="SSM")
     meas_zoned_layout = MovementLayout(input_circuit=measure_circuit, architecture="MZO")
     cnot_inplace_layout = MovementLayout(input_circuit=cnot_circuit, architecture="DSM")
-    expected_moment_types: list[GateKey]
+    expected_moment_types: list[rst.GateKey]
 
     # Test that interaction zones makes sense for a zoned layout
     # There should be three interaction zones, so we expect to see an extra moment for the final CNOT

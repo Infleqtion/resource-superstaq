@@ -17,34 +17,35 @@ import cirq
 import cirq_superstaq as css
 import pytest
 
-import resource_superstaq.ftqc.bc_star_architecture as star
 import resource_superstaq.ftqc.estimate as est
 import resource_superstaq.ftqc.layout as lyt
 import resource_superstaq.ftqc.logical_code_primitives as lcp
 import resource_superstaq.typing as rst
 
+from . import bc_star_architecture
+
 
 @pytest.fixture
-def bicycle_architecture() -> star.BicycleChainArchitecture:
-    return star.BicycleChainArchitecture(
+def bicycle_architecture() -> bc_star_architecture.BicycleChainArchitecture:
+    return bc_star_architecture.BicycleChainArchitecture(
         syndrome_rounds=1,
         state_prep_repetition=1,
     )
 
 
-def test_expected_name(bicycle_architecture: star.BicycleChainArchitecture) -> None:
+def test_expected_name(bicycle_architecture: bc_star_architecture.BicycleChainArchitecture) -> None:
     assert bicycle_architecture.__name__ == "BicycleChainSTAR"
 
 
 def test_rounds_matches() -> None:
-    one_round = star.BicycleChainArchitecture(syndrome_rounds=1)
-    two_rounds = star.BicycleChainArchitecture(syndrome_rounds=2)
+    one_round = bc_star_architecture.BicycleChainArchitecture(syndrome_rounds=1)
+    two_rounds = bc_star_architecture.BicycleChainArchitecture(syndrome_rounds=2)
     assert one_round.rounds == 1
     assert two_rounds.rounds == 2
 
 
 def test_bicycle_clifford_costs(
-    bicycle_architecture: star.BicycleChainArchitecture,
+    bicycle_architecture: bc_star_architecture.BicycleChainArchitecture,
 ) -> None:
     arc = bicycle_architecture
     qubits = cirq.LineQubit.range(16)
@@ -73,7 +74,7 @@ def test_bicycle_clifford_costs(
 
 
 def test_bicycle_syndrome_extract_cost(
-    bicycle_architecture: star.BicycleChainArchitecture,
+    bicycle_architecture: bc_star_architecture.BicycleChainArchitecture,
 ) -> None:
     arc = bicycle_architecture
     qubits = cirq.LineQubit.range(8)
@@ -97,7 +98,9 @@ def test_bicycle_syndrome_extract_cost(
     assert arc.op_time(op) == pytest.approx(5492.16)
 
 
-def test_bicycle_permutation_cost(bicycle_architecture: star.BicycleChainArchitecture) -> None:
+def test_bicycle_permutation_cost(
+    bicycle_architecture: bc_star_architecture.BicycleChainArchitecture,
+) -> None:
     arc = bicycle_architecture
     qubits = cirq.LineQubit.range(4)
     op = cirq.QubitPermutationGate([1, 2, 3, 0]).on(*qubits)
@@ -108,7 +111,7 @@ def test_bicycle_permutation_cost(bicycle_architecture: star.BicycleChainArchite
 
 
 def test_bicycle_move_cost(
-    bicycle_architecture: star.BicycleChainArchitecture,
+    bicycle_architecture: bc_star_architecture.BicycleChainArchitecture,
 ) -> None:
     arc = bicycle_architecture
     qubits = cirq.LineQubit.range(4)
@@ -121,7 +124,7 @@ def test_bicycle_move_cost(
 
 @pytest.mark.parametrize("basis", ("X", "Z"))
 def test_bicycle_block_measure_cost(
-    bicycle_architecture: star.BicycleChainArchitecture,
+    bicycle_architecture: bc_star_architecture.BicycleChainArchitecture,
     basis: typing.Literal["X", "Z"],
 ) -> None:
     arc = bicycle_architecture
@@ -146,7 +149,7 @@ def test_bicycle_block_measure_cost(
 
 
 def test_bicycle_reset_cost(
-    bicycle_architecture: star.BicycleChainArchitecture,
+    bicycle_architecture: bc_star_architecture.BicycleChainArchitecture,
 ) -> None:
     arc = bicycle_architecture
     qubits = cirq.LineQubit.range(8)
@@ -159,7 +162,7 @@ def test_bicycle_reset_cost(
 
 @pytest.mark.parametrize("repetitions", (1, 3))
 def test_rz_prep_cost(repetitions: int) -> None:
-    arc = star.BicycleChainArchitecture(
+    arc = bc_star_architecture.BicycleChainArchitecture(
         syndrome_rounds=1,
         state_prep_repetition=repetitions,
     )
@@ -196,7 +199,7 @@ def test_rz_prep_cost(repetitions: int) -> None:
 
 @pytest.mark.parametrize("rounds", (1, 3))
 def test_syndrome_round_scaling(rounds: int) -> None:
-    arc = star.BicycleChainArchitecture(syndrome_rounds=rounds)
+    arc = bc_star_architecture.BicycleChainArchitecture(syndrome_rounds=rounds)
 
     op = lcp.BlockSyndromeExtract(8).on(*cirq.LineQubit.range(8))
 
@@ -206,7 +209,7 @@ def test_syndrome_round_scaling(rounds: int) -> None:
 
 
 def test_illegal_gate(
-    bicycle_architecture: star.BicycleChainArchitecture,
+    bicycle_architecture: bc_star_architecture.BicycleChainArchitecture,
 ) -> None:
     op = cirq.rx(0.1).on(cirq.LineQubit(0))
 
@@ -221,7 +224,7 @@ def test_illegal_gate(
 
 
 def test_bicycle_primitive_circuit(
-    bicycle_architecture: star.BicycleChainArchitecture,
+    bicycle_architecture: bc_star_architecture.BicycleChainArchitecture,
 ) -> None:
     arc = bicycle_architecture
     qubits = cirq.LineQubit.range(16)
@@ -243,7 +246,7 @@ def test_bicycle_primitive_circuit(
 
 
 def test_bicycle_resource_estimator(
-    bicycle_architecture: star.BicycleChainArchitecture,
+    bicycle_architecture: bc_star_architecture.BicycleChainArchitecture,
 ) -> None:
     estimator = est.ResourceEstimator(bicycle_architecture)
 

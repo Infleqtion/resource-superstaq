@@ -21,9 +21,10 @@ import cirq_superstaq as css
 import qldpc
 import sympy
 
-import resource_superstaq.ftqc.architecture as arch
 import resource_superstaq.ftqc.logical_code_primitives as lcp
 import resource_superstaq.typing as rst
+
+from . import architecture
 
 
 def _fixed_bicycle_chain_code() -> qldpc.codes.quantum.BBCode:
@@ -58,7 +59,7 @@ def _syndrome_extract_cost(rounds: int, code: qldpc.codes.CSSCode) -> rst.CostDi
     return rst.CostDict(op_time=-1, gate_cost=gate_cost, moment_cost=moment_cost)
 
 
-class BicycleChainArchitecture(arch.Architecture):
+class BicycleChainArchitecture(architecture.Architecture):
     """Bicycle Chain Architecture based on https://arxiv.org/pdf/2606.25011.
     The cost model assumes the [[56, 8, 6]] bicycle chain
     code family and is not intended for arbitrary BB codes.
@@ -104,7 +105,7 @@ class BicycleChainArchitecture(arch.Architecture):
             cirq.QubitPermutationGate,  # captures logical repermutation
             css.MovementGate,
         )
-        self._phys_gate_times = arch.NEUTRAL_GATES.copy()
+        self._phys_gate_times = architecture.NEUTRAL_GATES.copy()
 
     def __post_init__(self) -> None:
         self.op_cost = {

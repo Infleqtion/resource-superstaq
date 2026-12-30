@@ -13,12 +13,9 @@
 # limitations under the License.
 from . import (
     analysis,
+    architecture,
     compile_gateset,
     ftqc,
 )
 
-__all__ = [
-    "compile_gateset",
-    "ftqc",
-    "analysis",
-]
+__all__ = ["compile_gateset", "ftqc", "analysis", "architecture"]

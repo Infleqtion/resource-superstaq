@@ -23,7 +23,7 @@ import numpy as np
 import pytest
 from numpy import isclose
 
-import resource_superstaq.ftqc.architecture as arch
+import resource_superstaq.architecture as arch
 import resource_superstaq.ftqc.estimate as est
 import resource_superstaq.ftqc.layout as lyt
 import resource_superstaq.ftqc.logical_code_primitives as lcp
@@ -322,7 +322,7 @@ def test_critical_path() -> None:
         assert all(op in cirq.GateFamily(expected) for op, expected in zip(path2, expected_types))
 
 
-@mock.patch("resource_superstaq.ftqc.architecture.randint")
+@mock.patch("resource_superstaq.architecture.sc_movement_architecture.random.randint")
 def test_dynamic_T_resource_counts(mock_randint: mock.MagicMock) -> None:
     arc = arch.DefaultMovement()
     qubit = cirq.GridQubit(0, 0)
@@ -344,7 +344,7 @@ def test_dynamic_T_resource_counts(mock_randint: mock.MagicMock) -> None:
     assert arc.op_time(static_correction) == static_correction_time
 
 
-@mock.patch("resource_superstaq.ftqc.architecture.randint")
+@mock.patch("resource_superstaq.architecture.sc_movement_architecture.random.randint")
 def test_dynamic_CCZ_resource_counts(mock_randint: mock.MagicMock) -> None:
     arc = arch.DefaultMovement()
     qubit_a, qubit_b, qubit_c = (cirq.GridQubit(0, 0), cirq.GridQubit(0, 1), cirq.GridQubit(0, 2))
