@@ -176,22 +176,6 @@ class BicycleChainArchitecture(arch.Architecture):
             moment_cost=moment_cost,
         )
 
-    def _tmr_cost(self, m: int, k: int, partitions: int) -> rst.CostDict:
-        cz_count = 2 * k * (m - partitions)
-        cz_depth = 2 * (math.ceil(m / partitions) - 1)
-
-        tmr_gate_cost: rst.GateCounts = {
-            cirq.PhasedXZGate: 2 * cz_count + k * partitions,
-            cirq.CZ: cz_count,
-        }
-
-        tmr_moment_cost: rst.GateCounts = {
-            cirq.PhasedXZGate: 2 * cz_depth + 1,
-            cirq.CZ: cz_depth,
-        }
-        op_time = self.total_time(moment_cost_dict=tmr_moment_cost)
-        return rst.CostDict(op_time=op_time, gate_cost=tmr_gate_cost, moment_cost=tmr_moment_cost)
-
     def _block_measure_cost(self, basis: typing.Literal["X", "Z"]) -> rst.CostDict:
         gate_cost: rst.GateCounts = {cirq.MeasurementGate: len(self._code)}
         moment_cost: rst.GateCounts = {cirq.MeasurementGate: 1}
@@ -256,6 +240,22 @@ class BicycleChainArchitecture(arch.Architecture):
         moment_cost: rst.GateCounts = {cirq.ResetChannel: 1}
         op_time = self.total_time(moment_cost_dict=moment_cost)
         return rst.CostDict(op_time=op_time, moment_cost=moment_cost, gate_cost=gate_cost)
+
+    def _tmr_cost(self, m: int, k: int, partitions: int) -> rst.CostDict:
+        cz_count = 2 * k * (m - partitions)
+        cz_depth = 2 * (math.ceil(m / partitions) - 1)
+
+        tmr_gate_cost: rst.GateCounts = {
+            cirq.PhasedXZGate: 2 * cz_count + k * partitions,
+            cirq.CZ: cz_count,
+        }
+
+        tmr_moment_cost: rst.GateCounts = {
+            cirq.PhasedXZGate: 2 * cz_depth + 1,
+            cirq.CZ: cz_depth,
+        }
+        op_time = self.total_time(moment_cost_dict=tmr_moment_cost)
+        return rst.CostDict(op_time=op_time, gate_cost=tmr_gate_cost, moment_cost=tmr_moment_cost)
 
     @cached_property
     def _rz_prep_cost(self) -> rst.CostDict:
