@@ -85,6 +85,8 @@ def test_resource_correct() -> None:
     # Checking an invalid resource necessitates ignoring the Literals in the argument
     with pytest.raises(ValueError, match="Invalid resource"):
         _ = lcp.ResourceCorrection("Toffoli")  # type: ignore[arg-type]
+    assert lcp.ResourceCorrection("T").resource == "T"
+    assert repr(lcp.ResourceCorrection("T")) == "lcp.ResourceCorrection(T)"
 
 
 def test_rotated_code_patch() -> None:
@@ -224,6 +226,7 @@ def test_endpoint_patch() -> None:
 
 def test_serialization() -> None:
     qubit_a, qubit_b = cirq.GridQubit(0, 0), cirq.GridQubit(0, 1)
+    qubit_c, qubit_d = cirq.GridQubit(1, 0), cirq.GridQubit(1, 1)
     factory_block = cirq.LineQubit.range(31)
     circuit = cirq.Circuit(
         [
@@ -236,6 +239,13 @@ def test_serialization() -> None:
             lcp.Distil("CCZ").on(*factory_block[:23]),
             lcp.ResourceCorrection("T").on(qubit_a),
             lcp.ResourceCorrection("CCZ").on(qubit_a, qubit_b, cirq.GridQubit(0, 2)),
+            lcp.BlockCNOT(2).on(qubit_a, qubit_b, qubit_c, qubit_d),
+            lcp.BlockH(4).on(qubit_a, qubit_b, qubit_c, qubit_d),
+            lcp.BlockS(4).on(qubit_a, qubit_b, qubit_c, qubit_d),
+            lcp.BlockSyndromeExtract(4).on(qubit_a, qubit_b, qubit_c, qubit_d),
+            lcp.BlockMeasure(4).on(qubit_a, qubit_b, qubit_c, qubit_d),
+            lcp.BlockReset(2).on(qubit_a, qubit_d),
+            lcp.BlockRzPrep(2, [0.1, 0.2]).on(qubit_a, qubit_b),
         ]
     )
     json_str = cirq.to_json(circuit)
@@ -306,6 +316,49 @@ def test_repr() -> None:
         == "lcp.Distil(CCZ)(cirq.LineQubit(0), cirq.LineQubit(1), cirq.LineQubit(2), cirq.LineQubit(3), cirq.LineQubit(4), cirq.LineQubit(5), cirq.LineQubit(6), cirq.LineQubit(7), cirq.LineQubit(8), cirq.LineQubit(9), cirq.LineQubit(10), cirq.LineQubit(11), cirq.LineQubit(12), cirq.LineQubit(13), cirq.LineQubit(14), cirq.LineQubit(15), cirq.LineQubit(16), cirq.LineQubit(17), cirq.LineQubit(18), cirq.LineQubit(19), cirq.LineQubit(20), cirq.LineQubit(21), cirq.LineQubit(22))"
     )
 
+    block_of_ten = factory_block[:10]
+    block_cnot = lcp.BlockCNOT(5).on(*block_of_ten)
+    assert (
+        repr(block_cnot)
+        == "lcp.BlockCNOT(num_logical_qubits=5).on(cirq.LineQubit(0), cirq.LineQubit(1), cirq.LineQubit(2), cirq.LineQubit(3), cirq.LineQubit(4), cirq.LineQubit(5), cirq.LineQubit(6), cirq.LineQubit(7), cirq.LineQubit(8), cirq.LineQubit(9))"
+    )
+
+    block_h = lcp.BlockH(10).on(*block_of_ten)
+    assert (
+        repr(block_h)
+        == "lcp.BlockH(num_logical_qubits=10).on(cirq.LineQubit(0), cirq.LineQubit(1), cirq.LineQubit(2), cirq.LineQubit(3), cirq.LineQubit(4), cirq.LineQubit(5), cirq.LineQubit(6), cirq.LineQubit(7), cirq.LineQubit(8), cirq.LineQubit(9))"
+    )
+
+    block_s = lcp.BlockS(10).on(*block_of_ten)
+    assert (
+        repr(block_s)
+        == "lcp.BlockS(num_logical_qubits=10).on(cirq.LineQubit(0), cirq.LineQubit(1), cirq.LineQubit(2), cirq.LineQubit(3), cirq.LineQubit(4), cirq.LineQubit(5), cirq.LineQubit(6), cirq.LineQubit(7), cirq.LineQubit(8), cirq.LineQubit(9))"
+    )
+
+    block_se = lcp.BlockSyndromeExtract(10).on(*block_of_ten)
+    assert (
+        repr(block_se)
+        == "lcp.BlockSyndromeExtract(num_logical_qubits=10).on(cirq.LineQubit(0), cirq.LineQubit(1), cirq.LineQubit(2), cirq.LineQubit(3), cirq.LineQubit(4), cirq.LineQubit(5), cirq.LineQubit(6), cirq.LineQubit(7), cirq.LineQubit(8), cirq.LineQubit(9))"
+    )
+
+    block_measure = lcp.BlockMeasure(10, basis="X").on(*block_of_ten)
+    assert (
+        repr(block_measure)
+        == "lcp.BlockMeasure(num_logical_qubits=10, basis='X').on(cirq.LineQubit(0), cirq.LineQubit(1), cirq.LineQubit(2), cirq.LineQubit(3), cirq.LineQubit(4), cirq.LineQubit(5), cirq.LineQubit(6), cirq.LineQubit(7), cirq.LineQubit(8), cirq.LineQubit(9))"
+    )
+
+    block_reset = lcp.BlockReset(10).on(*block_of_ten)
+    assert (
+        repr(block_reset)
+        == "lcp.BlockReset(num_logical_qubits=10).on(cirq.LineQubit(0), cirq.LineQubit(1), cirq.LineQubit(2), cirq.LineQubit(3), cirq.LineQubit(4), cirq.LineQubit(5), cirq.LineQubit(6), cirq.LineQubit(7), cirq.LineQubit(8), cirq.LineQubit(9))"
+    )
+
+    block_rz_prep = lcp.BlockRzPrep(2, [0.1, 0.2]).on(qa, qb)
+    assert (
+        repr(block_rz_prep)
+        == "lcp.BlockRzPrep(num_logical_qubits=2, thetas=(0.1, 0.2)).on(cirq.LineQubit(0), cirq.LineQubit(1))"
+    )
+
 
 def test_patch_eq_and_hash() -> None:
     patch1 = lcp.RotatedCodePatch(3)
@@ -329,3 +382,38 @@ def test_patch_eq_and_hash() -> None:
     assert patch7 != patch8
 
     assert patch1 != patch3
+
+
+def test_block_primitives() -> None:
+    assert cirq.num_qubits(lcp.BlockCNOT(8)) == 16
+    assert cirq.num_qubits(lcp.BlockH(8)) == 8
+    assert cirq.num_qubits(lcp.BlockS(8)) == 8
+
+    assert lcp.BlockH(8) == lcp.BlockH(8)
+    assert lcp.BlockH(8) != lcp.BlockH(4)
+    assert lcp.BlockH(8) != lcp.BlockS(8)
+
+    assert hash(lcp.BlockH(8)) == hash(lcp.BlockH(8))
+    assert lcp.BlockMeasure(8, "X") != lcp.BlockMeasure(8, "Z")
+    assert cirq.is_measurement(lcp.BlockMeasure(8))
+
+    assert cirq.num_qubits(lcp.BlockReset(8)) == 8
+    assert cirq.num_qubits(lcp.BlockMeasure(8)) == 8
+    assert cirq.num_qubits(lcp.BlockSyndromeExtract(8)) == 8
+    assert cirq.num_qubits(lcp.BlockRzPrep(2, [0.1, 0.2])) == 2
+
+    assert lcp.BlockRzPrep(2, [0.1, 0.2]) == lcp.BlockRzPrep(2, [0.1, 0.2])
+    assert lcp.BlockRzPrep(2, [0.1, 0.2]) != lcp.BlockRzPrep(2, [0.2, 0.1])
+
+    with pytest.raises(ValueError, match="Block size must be positive"):
+        lcp.BlockH(0)
+
+    with pytest.raises(ValueError, match="Must have theta"):
+        lcp.BlockRzPrep(2, [0.1])
+
+    with pytest.raises(ValueError, match="Invalid measurement basis"):
+        lcp.BlockMeasure(2, "Y")  # type: ignore[arg-type]
+
+    assert str(lcp.BlockH(8)) == "BlockH"
+    assert str(lcp.BlockMeasure(8, "X")) == "BlockMeasure(8, X)"
+    assert str(lcp.BlockRzPrep(2, [0.1, 0.2])) == "BlockRzPrep(2, (0.1, 0.2))"

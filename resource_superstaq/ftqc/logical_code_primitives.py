@@ -37,6 +37,20 @@ def custom_resolver(cirq_type: str) -> type[cirq.Gate] | None:
         return Distil
     if cirq_type == "lcp.ResourceCorrection":
         return ResourceCorrection
+    if cirq_type == "lcp.BlockCNOT":
+        return BlockCNOT
+    if cirq_type == "lcp.BlockH":
+        return BlockH
+    if cirq_type == "lcp.BlockS":
+        return BlockS
+    if cirq_type == "lcp.BlockSyndromeExtract":
+        return BlockSyndromeExtract
+    if cirq_type == "lcp.BlockRzPrep":
+        return BlockRzPrep
+    if cirq_type == "lcp.BlockMeasure":
+        return BlockMeasure
+    if cirq_type == "lcp.BlockReset":
+        return BlockReset
     return None
 
 
@@ -470,3 +484,122 @@ class EndpointPatch(RotatedCodePatch):
         return (
             isinstance(value, EndpointPatch) and self.smooth == value.smooth and self.d == value.d
         )
+
+
+@cirq.value_equality(distinct_child_types=True)
+class BlockGate(cirq.Gate):
+    """Base class for block-level logical operations."""
+
+    def __init__(self, num_logical_qubits: int) -> None:
+        if num_logical_qubits < 1:
+            raise ValueError("Block size must be positive.")
+        self.num_logical_qubits = num_logical_qubits
+
+    def _num_qubits_(self) -> int:
+        return self.num_logical_qubits
+
+    def __str__(self) -> str:
+        return type(self).__name__
+
+    def __repr__(self) -> str:
+        return f"lcp.{type(self).__name__}(num_logical_qubits={self.num_logical_qubits})"
+
+    def _json_dict_(self) -> dict[str, int | tuple[float, ...] | typing.Literal["X", "Z"]]:
+        return {"num_logical_qubits": self.num_logical_qubits}
+
+    @classmethod
+    def _json_namespace_(cls) -> str:
+        return "lcp"
+
+    def _value_equality_values_(
+        self,
+    ) -> int | tuple[float, ...] | tuple[int, typing.Literal["X", "Z"]]:
+        return self.num_logical_qubits
+
+
+class BlockCNOT(BlockGate):
+    """CNOT operation between two blocks containing multiple logical qubits."""
+
+    def _num_qubits_(self) -> int:
+        return 2 * self.num_logical_qubits
+
+
+class BlockH(BlockGate):
+    """H operation within a block of logical qubits."""
+
+
+class BlockS(BlockGate):
+    """S operation within a block of logical qubits."""
+
+
+class BlockSyndromeExtract(BlockGate):
+    """Syndrome Extraction operation on a block of logical qubits."""
+
+
+class BlockMeasure(BlockGate):
+    """Measurement operation on a block of logical qubits."""
+
+    def __init__(
+        self,
+        num_logical_qubits: int,
+        basis: typing.Literal["X", "Z"] = "Z",
+    ) -> None:
+        if basis not in ("X", "Z"):
+            raise ValueError(f"Invalid measurement basis: {basis!r}")
+        self.basis = basis
+        super().__init__(num_logical_qubits)
+
+    def _is_measurement_(self) -> bool:
+        return True
+
+    def __str__(self) -> str:
+        return f"BlockMeasure({self.num_logical_qubits}, {self.basis})"
+
+    def _json_dict_(self) -> dict[str, int | tuple[float, ...] | typing.Literal["X", "Z"]]:
+        return {"num_logical_qubits": self.num_logical_qubits, "basis": self.basis}
+
+    def __repr__(self) -> str:
+        return (
+            f"lcp.BlockMeasure(num_logical_qubits={self.num_logical_qubits}, basis={self.basis!r})"
+        )
+
+    def _value_equality_values_(self) -> tuple[int, typing.Literal["X", "Z"]]:
+        return (self.num_logical_qubits, self.basis)
+
+
+class BlockReset(BlockGate):
+    """Reset operation on a block of logical qubits."""
+
+
+class BlockRzPrep(BlockGate):
+    """Prepare product of Rz states on a block of logical qubits.
+    Each angle supplied is unique to a specific logical qubit.
+    """
+
+    def __init__(
+        self,
+        num_logical_qubits: int,
+        thetas: typing.Sequence[float],
+    ) -> None:
+        # TODO: Consider inferring num_logical_qubits over explicit description
+        if len(thetas) != num_logical_qubits:
+            raise ValueError("Must have theta for every logical qubit in the patch")
+        self.thetas = tuple(thetas)
+        super().__init__(num_logical_qubits=num_logical_qubits)
+
+    def __str__(self) -> str:
+        return f"BlockRzPrep({self.num_logical_qubits}, {self.thetas})"
+
+    def _json_dict_(self) -> dict[str, int | tuple[float, ...] | typing.Literal["X", "Z"]]:
+        return {
+            "thetas": self.thetas,
+            "num_logical_qubits": self.num_logical_qubits,
+        }
+
+    def __repr__(self) -> str:
+        return (
+            f"lcp.BlockRzPrep(num_logical_qubits={self.num_logical_qubits}, thetas={self.thetas})"
+        )
+
+    def _value_equality_values_(self) -> tuple[float, ...]:
+        return self.thetas
