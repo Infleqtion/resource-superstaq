@@ -36,6 +36,28 @@ def _fixed_bicycle_chain_code() -> qldpc.codes.quantum.BBCode:
     return code
 
 
+def _syndrome_extract_cost(rounds: int, code: qldpc.codes.CSSCode) -> rst.CostDict:
+    # Assuming an SE schedule is eight moments, based on paper
+    data_qubits = len(code)
+    syndrome_depth = 8  # From the paper
+    # Unoptimized CNOT-CZ decomposition
+    gate_cost: rst.GateCounts = {
+        cirq.PhasedXZGate: data_qubits * rounds * (2 * syndrome_depth + 1),
+        cirq.CZ: data_qubits * syndrome_depth * rounds,
+        css.MovementGate: syndrome_depth * rounds,
+        cirq.MeasurementGate: data_qubits * rounds,
+        cirq.ResetChannel: data_qubits * rounds,
+    }
+    moment_cost: rst.GateCounts = {
+        cirq.PhasedXZGate: (2 * syndrome_depth + 2) * rounds,
+        cirq.CZ: syndrome_depth * rounds,
+        css.MovementGate: syndrome_depth * rounds,
+        cirq.MeasurementGate: rounds,
+        cirq.ResetChannel: rounds,
+    }
+    return rst.CostDict(op_time=-1, gate_cost=gate_cost, moment_cost=moment_cost)
+
+
 class BicycleChainArchitecture(arch.Architecture):
     """Bicycle Chain Architecture based on https://arxiv.org/pdf/2606.25011.
     The cost model assumes the [[56, 8, 6]] bicycle chain
@@ -120,32 +142,10 @@ class BicycleChainArchitecture(arch.Architecture):
     def cnot_cost(self, op: cirq.GateOperation, **kwargs: object) -> rst.CostDict:
         return self._cnot_cost
 
-    @cached_property
-    def _syndrome_extract_cost(self) -> rst.CostDict:
-        # Assuming an SE schedule is eight moments, based on paper
-        rounds = self.syndrome_rounds
-        data_qubits = len(self._code)
-        syndrome_depth = 8  # From the paper
-        # Unoptimized CNOT-CZ decomposition
-        gate_cost: rst.GateCounts = {
-            cirq.PhasedXZGate: data_qubits * rounds * (2 * syndrome_depth + 1),
-            cirq.CZ: data_qubits * syndrome_depth * rounds,
-            css.MovementGate: syndrome_depth * rounds,
-            cirq.MeasurementGate: data_qubits * rounds,
-            cirq.ResetChannel: data_qubits * rounds,
-        }
-        moment_cost: rst.GateCounts = {
-            cirq.PhasedXZGate: (2 * syndrome_depth + 2) * rounds,
-            cirq.CZ: syndrome_depth * rounds,
-            css.MovementGate: syndrome_depth * rounds,
-            cirq.MeasurementGate: rounds,
-            cirq.ResetChannel: rounds,
-        }
-        op_time = self.total_time(moment_cost_dict=moment_cost)
-        return rst.CostDict(op_time=op_time, gate_cost=gate_cost, moment_cost=moment_cost)
-
     def syndrome_extract_cost(self, op: cirq.Operation, **kwargs: object) -> rst.CostDict:
-        return self._syndrome_extract_cost
+        cost_dict = _syndrome_extract_cost(rounds=self.rounds, code=self._code)
+        cost_dict.op_time = self.total_time(moment_cost_dict=cost_dict.moment_cost)
+        return cost_dict
 
     @cached_property
     def _z_syndrome_extract_cost(self) -> rst.CostDict:
@@ -259,7 +259,7 @@ class BicycleChainArchitecture(arch.Architecture):
 
     @cached_property
     def _rz_prep_cost(self) -> rst.CostDict:
-        syndrome_extraction_cost = self._syndrome_extract_cost
+        syndrome_extraction_cost = _syndrome_extract_cost(rounds=self.rounds, code=self._code)
         n = len(self._code)
         k = self._code.dimension
         m = n // k
