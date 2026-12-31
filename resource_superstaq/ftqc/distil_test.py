@@ -16,6 +16,7 @@ from math import pi
 import cirq
 import pytest
 
+
 from resource_superstaq.ftqc.architecture import DefaultMovement
 from resource_superstaq.ftqc.distil import distil_15_to_1, precompute_distil_cost
 from resource_superstaq.ftqc.layout import MovementDistillery
@@ -35,6 +36,20 @@ def test_15_to_one() -> None:
     # There should be 7*5 + 15 = 50 CNOT gates
     assert sum(op in cirq.GateFamily(cirq.CNOT) for op in circuit.all_operations()) == 50
 
+    # Every injection CNOT has correct control and target
+    # There should be 15 injections CNOT gates
+    # Control is data, target is ancilla
+    ancilla = [op.qubits[0] for op in circuit.all_operations() if isinstance(op.gate, Cultivate)]
+    num_injects = 0
+    for op in circuit.all_operations():
+        if op.gate == cirq.CNOT:
+            control, target = op.qubits[0], op.qubits[1]
+            if control in ancilla or target in ancilla:
+                num_injects += 1
+                assert control not in ancilla
+                assert target in ancilla
+
+    assert num_injects == 15
 
 def test_precompute_distil_cost() -> None:
     empty_circuit = cirq.Circuit(cirq.I.on_each(*cirq.LineQubit.range(4)))
