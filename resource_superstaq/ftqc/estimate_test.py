@@ -202,6 +202,103 @@ def test_parallel_circuit_cost(
     )
 
 
+def test_parallel_circuit_cost_tie_breaking(movement_estimator: est.ResourceEstimator) -> None:
+    q0, q1 = cirq.LineQubit.range(2)
+    q_small, q_large = cirq.GridQubit(0, 1), cirq.GridQubit(1, 0)
+
+    # Two measurements and five resets have equal total op_time but different moment costs.
+    join_circuit = cirq.Circuit(
+        cirq.measure(q0, key="m0"),
+        cirq.measure(q0, key="m1"),
+        *[cirq.reset(q1) for _ in range(5)],
+        cirq.CNOT(q0, q1),
+    )
+    reversed_join_circuit = cirq.Circuit(
+        *[cirq.reset(q1) for _ in range(5)],
+        cirq.measure(q0, key="m0"),
+        cirq.measure(q0, key="m1"),
+        cirq.CNOT(q1, q0),
+    )
+    layout = lyt.Column(join_circuit)
+    expected_join_cost = {
+        cirq.MeasurementGate: 2,
+        cirq.PhasedXZGate: 2,
+        cirq.CZ: 1,
+    }
+
+    # When two paths have equal duration before a two-qubit operation, the path on
+    # the smaller qubit is selected regardless of the operation's qubit order.
+    assert (
+        movement_estimator.parallel_circuit_cost(join_circuit, layout=layout) == expected_join_cost
+    )
+    assert (
+        movement_estimator.parallel_circuit_cost(reversed_join_circuit, layout=layout)
+        == expected_join_cost
+    )
+
+    # Equal-time paths on separate qubits are resolved in favor of the smaller qubit.
+    tie_circuit = cirq.Circuit(
+        cirq.measure(q_small, key="m0"),
+        cirq.measure(q_small, key="m1"),
+        *[cirq.reset(q_large) for _ in range(5)],
+    )
+    assert movement_estimator.parallel_circuit_cost(
+        tie_circuit, layout=lyt.Column(tie_circuit)
+    ) == {cirq.MeasurementGate: 2}
+
+    # Longer paths still win over smaller qubits.
+    unequal_circuit = cirq.Circuit(cirq.H(q_small), cirq.measure(q_large, key="m"))
+    assert movement_estimator.parallel_circuit_cost(
+        unequal_circuit, layout=lyt.Column(unequal_circuit)
+    ) == {cirq.MeasurementGate: 1}
+
+
+def test_critical_path_tie_breaking(movement_estimator: est.ResourceEstimator) -> None:
+    q0, q1 = cirq.LineQubit.range(2)
+    q_small, q_large = cirq.GridQubit(0, 1), cirq.GridQubit(1, 0)
+
+    # Two measurements and five resets have equal total op_time but different moment costs.
+    join_circuit = cirq.Circuit(
+        cirq.measure(q0, key="m0"),
+        cirq.measure(q0, key="m1"),
+        *[cirq.reset(q1) for _ in range(5)],
+        cirq.CNOT(q0, q1),
+    )
+    reversed_join_circuit = cirq.Circuit(
+        *[cirq.reset(q1) for _ in range(5)],
+        cirq.measure(q0, key="m0"),
+        cirq.measure(q0, key="m1"),
+        cirq.CNOT(q1, q0),
+    )
+    layout = lyt.Column(join_circuit)
+    with pytest.warns(UserWarning, match="very expensive"):
+        assert movement_estimator.critical_path(join_circuit, layout=layout) == [
+            cirq.measure(q0, key="m0"),
+            cirq.measure(q0, key="m1"),
+            cirq.CNOT(q0, q1),
+        ]
+        assert movement_estimator.critical_path(reversed_join_circuit, layout=layout) == [
+            cirq.measure(q0, key="m0"),
+            cirq.measure(q0, key="m1"),
+            cirq.CNOT(q1, q0),
+        ]
+
+        tie_circuit = cirq.Circuit(
+            cirq.measure(q_small, key="m0"),
+            cirq.measure(q_small, key="m1"),
+            *[cirq.reset(q_large) for _ in range(5)],
+        )
+        assert movement_estimator.critical_path(tie_circuit, layout=lyt.Column(tie_circuit)) == [
+            cirq.measure(q_small, key="m0"),
+            cirq.measure(q_small, key="m1"),
+        ]
+
+        unequal_circuit = cirq.Circuit(cirq.H(q_small), cirq.measure(q_large, key="m"))
+        assert movement_estimator.critical_path(
+            unequal_circuit, layout=lyt.Column(unequal_circuit)
+        ) == [cirq.measure(q_large, key="m")]
+
+
 def test_self_returns(
     movement_estimator: est.ResourceEstimator, lattice_estimator: est.ResourceEstimator
 ) -> None:
